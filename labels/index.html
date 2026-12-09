@@ -44,6 +44,8 @@ label.f>input,label.f>select{margin-top:3px}
 .stage{background:var(--panel);border-radius:12px;padding:18px;display:flex;justify-content:center;align-items:center;min-height:200px;overflow:auto}
 /* the label itself (sized in mm by script) */
 .lab{background:#fff;color:#000;font-family:Nunito,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:1.6mm 2mm;line-height:1.05;box-shadow:0 2px 10px #0003}
+.lab .br{font-weight:900;font-size:2.2mm;letter-spacing:.25mm;margin-bottom:.4mm}
+.lab.tall .br{font-size:3mm}
 .lab .nm{font-weight:900;font-size:var(--nm,4.4mm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lab .vn{font-weight:700;font-size:2.6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.3mm}
 .lab .ub{display:flex;align-items:center;gap:1.5mm;margin-top:auto}
@@ -268,7 +270,7 @@ function labelHTML(){
   const nmSize=Math.min(tall?7:5,Math.max(3.2,(s[2]-4)/Math.max(8,it[0].length)*1.9));
   const by=$("by").value.trim().toUpperCase(),qty=$("qty").value.trim();
   return `<div class="lab ${tall?"tall":""}" style="width:${s[2]}mm;height:${s[3]}mm;--nm:${nmSize.toFixed(2)}mm">
-   <div class="nm">${esc(it[0])}</div><div class="vn">${esc(it[1])}</div>
+   <div class="br">SAIGONESEE</div><div class="nm">${esc(it[0])}</div><div class="vn">${esc(it[1])}</div>
    <div class="ub"><span class="day">${DAYS[u.d.getDay()]}</span><span class="ubt"><i>USE BY · HẠN DÙNG</i>${fmt(u.d)} ${u.end?"end of day":tm(u.d)}</span></div>
    <div class="meta"><span>Prep ${fmt(prep)} ${tm(prep)}</span><span>${esc(it[4])}${qty?" · "+esc(qty):""}${by?" · "+esc(by):""}</span></div>
   </div>`;
@@ -337,7 +339,9 @@ function drawZ(dm,job){
   const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
   x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";x.textBaseline="top";
   const px=2*dm,py=1.6*dm,iw=W-2*px;
-  let f=fit(x,L.it[0],iw,900,(tall?7:5)*dm,2.8*dm);x.fillText(f.t,px,py);let y=py+f.z*1.05;
+  const bz=(tall?3:2.2)*dm;x.font=`900 ${bz}px Nunito, Arial, sans-serif`;try{x.letterSpacing=(0.25*dm)+"px"}catch(e){}x.fillText("SAIGONESEE",px,py);try{x.letterSpacing="0px"}catch(e){}
+  const ny=py+bz*1.15;
+  let f=fit(x,L.it[0],iw,900,(tall?7:5)*dm,2.8*dm);x.fillText(f.t,px,ny);let y=ny+f.z*1.05;
   f=fit(x,L.it[1],iw,700,(tall?3.8:2.6)*dm,2*dm);x.fillText(f.t,px,y+.3*dm);
   const metaZ=(tall?3.4:2.4)*dm, metaLines=tall?2:1;
   const left=`Prep ${fmt(L.prep)} ${tm(L.prep)}`, right=`${L.it[4]}${L.qty?" · "+L.qty:""}${L.by?" · "+L.by:""}`;
