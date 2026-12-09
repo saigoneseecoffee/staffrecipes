@@ -109,8 +109,12 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
     <label class="f">Khổ tem / Label size<select id="sz"></select></label>
     <label class="f">Hạn dùng / Shelf life<input id="life" readonly></label>
   </div>
-  <div class="btns"><button class="pri" id="print">🖨 In tem / Print</button><button id="now" class="sm">Giờ hiện tại</button></div>
-  <p class="note">Khi hộp in hiện ra: chọn máy in tem, khổ giấy đúng loại tem, Margins = None, Scale 100%.</p>
+  <div class="row">
+    <label class="f">Máy in / Printer<select id="dpi"><option value="8">Zebra ZD411 · 203 dpi</option><option value="12">Zebra ZD411 · 300 dpi</option></select></label>
+    <label class="f">Cách in / Print via<select id="via"><option value="bp">Zebra Browser Print (in thẳng)</option><option value="dlg">Hộp in trình duyệt (driver)</option></select></label>
+  </div>
+  <div class="btns"><button class="pri" id="print">🖨 In tem / Print</button><button id="now" class="sm">Giờ hiện tại</button><button id="test" class="sm">Kiểm máy in</button></div>
+  <p class="note" id="st">In thẳng cần máy tính nối ZD411 (USB hoặc mạng) và cài Zebra Browser Print.</p>
   <details class="edit"><summary>Tem đã in hôm nay / Printed log</summary><ul class="hist" id="hist"></ul></details>
 </section>
 </main>
@@ -152,12 +156,11 @@ const DEF=[
  ["Thawed Item","Đồ rã đông","1","d","Fridge","Kitchen"]
 ];
 const SIZES=[
- ["dymo","Dymo 30334 · 2¼×1¼ in",57,32],
- ["brother29","Brother DK-1209 · 62×29 mm",62,29],
- ["brother62","Brother DK-2205 · 62 mm × 40",62,40],
- ["zebra21","Zebra · 2×1 in",51,25],
- ["zebra22","Zebra · 2×2 in",51,51],
- ["four","4×2 in",102,51]
+ ["z2125","2.25×1.25 in (57×32 mm)",57,32],
+ ["z21","2×1 in (51×25 mm)",51,25],
+ ["z2215","2.25×1.5 in (57×38 mm)",57,38],
+ ["z22","2×2 in (51×51 mm)",51,51],
+ ["z2225","2.25×2.5 in (57×64 mm)",57,64]
 ];
 const DAYS=["SUN","MON","TUE","WED","THU","FRI","SAT"];
 const DAYVN=["CN","T2","T3","T4","T5","T6","T7"];
@@ -181,7 +184,7 @@ function useBy(it,prep){
 
 // size select
 $("sz").innerHTML=SIZES.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join("");
-$("sz").value=store.get("size","dymo");
+$("sz").value=store.get("size","z2125");if(!$("sz").value)$("sz").value="z2125";
 $("by").value=store.get("by","");
 $("pt").value=localISO(new Date());
 
@@ -249,13 +252,76 @@ function renderHist(){
   const h=store.get("hist",[]).filter(x=>new Date(x.t).toDateString()===today);
   $("hist").innerHTML=h.length?h.slice().reverse().map(x=>`<li><span>${esc(x.n)} ×${x.c}</span><span>${esc(x.by||"")} ${tm(new Date(x.t))}</span></li>`).join(""):'<li><span class="note">Chưa in tem nào hôm nay.</span></li>';
 }
-$("print").addEventListener("click",()=>{
+// ---- Zebra: vẽ tem ra ảnh rồi gửi ZPL qua Browser Print ----
+function labelData(){
+  const it=items[sel]||items[0];
+  const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0];
+  const prep=$("pt").value?new Date($("pt").value):new Date();
+  const u=useBy(it,prep);
+  return{it,s,prep,u,by:$("by").value.trim().toUpperCase(),qty:$("qty").value.trim()};
+}
+function fit(ctx,txt,max,weight,size,min){
+  let z=size;ctx.font=`${weight} ${z}px Nunito, Arial, sans-serif`;
+  while(ctx.measureText(txt).width>max&&z>min){z-=1;ctx.font=`${weight} ${z}px Nunito, Arial, sans-serif`}
+  let t=txt;while(ctx.measureText(t).width>max&&t.length>1)t=t.slice(0,-2)+"…";
+  return{t,z};
+}
+function drawZ(dm){
+  const L=labelData(),W=Math.round(L.s[2]*dm),H=Math.round(L.s[3]*dm),tall=L.s[3]>=45;
+  const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";x.textBaseline="top";
+  const px=2*dm,py=1.6*dm,iw=W-2*px;
+  let f=fit(x,L.it[0],iw,900,(tall?7:5)*dm,2.8*dm);x.fillText(f.t,px,py);let y=py+f.z*1.05;
+  f=fit(x,L.it[1],iw,700,(tall?3.8:2.6)*dm,2*dm);x.fillText(f.t,px,y+.3*dm);
+  const metaZ=(tall?3.4:2.4)*dm, metaLines=tall?2:1;
+  const left=`Prep ${fmt(L.prep)} ${tm(L.prep)}`, right=`${L.it[4]}${L.qty?" · "+L.qty:""}${L.by?" · "+L.by:""}`;
+  let yb=H-py-metaZ*metaLines*1.1;
+  x.font=`700 ${metaZ}px Nunito, Arial, sans-serif`;
+  if(tall){x.fillText(left,px,yb);x.fillText(fit(x,right,iw,700,metaZ,metaZ).t,px,yb+metaZ*1.1)}
+  else{x.fillText(left,px,yb);const r=fit(x,right,iw-x.measureText(left).width-dm,700,metaZ,1.8*dm);x.fillText(r.t,W-px-x.measureText(r.t).width,yb)}
+  const day=DAYS[L.u.d.getDay()],dz=(tall?6:4.2)*dm,uz=(tall?5.2:3.6)*dm,iz=(tall?3:2.2)*dm;
+  const ub=`${fmt(L.u.d)} ${L.u.end?"end of day":tm(L.u.d)}`;
+  x.font=`900 ${dz}px Nunito, Arial, sans-serif`;const dw=x.measureText(day).width+2.8*dm,dh=dz*1.15;
+  if(tall){
+    const y2=yb-.8*dm-uz*1.05-iz*1.1-1*dm-dh;
+    x.fillRect(px,y2,dw,dh);x.fillStyle="#fff";x.fillText(day,px+1.4*dm,y2+dz*.1);x.fillStyle="#000";
+    x.font=`800 ${iz}px Nunito, Arial, sans-serif`;x.fillText("USE BY · HẠN DÙNG",px,y2+dh+1*dm);
+    x.font=`900 ${uz}px Nunito, Arial, sans-serif`;x.fillText(ub,px,y2+dh+1*dm+iz*1.1);
+  }else{
+    const y2=yb-1.5*dm-dh;
+    x.fillRect(px,y2,dw,dh);x.fillStyle="#fff";x.fillText(day,px+1.4*dm,y2+dz*.1);x.fillStyle="#000";
+    const tx=px+dw+1.5*dm;x.font=`800 ${iz}px Nunito, Arial, sans-serif`;x.fillText("USE BY · HẠN DÙNG",tx,y2);
+    const r=fit(x,ub,W-px-tx,900,uz,2.4*dm);x.fillText(r.t,tx,y2+iz*1.1);
+  }
+  return{c,W,H};
+}
+function toZPL(dm,copies){
+  const{c,W,H}=drawZ(dm),d=c.getContext("2d").getImageData(0,0,W,H).data,bpr=Math.ceil(W/8);
+  let hex="";
+  for(let r=0;r<H;r++){for(let b=0;b<bpr;b++){let v=0;for(let k=0;k<8;k++){const xx=b*8+k;if(xx<W){const i=(r*W+xx)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<140)v|=128>>k}}hex+=(v<16?"0":"")+v.toString(16).toUpperCase()}}
+  return`^XA^PW${W}^LL${H}^LH0,0^FO0,0^GFA,${bpr*H},${bpr*H},${bpr},${hex}^FS^PQ${copies}^XZ`;
+}
+const BP=["https://localhost:9101","http://localhost:9100"];
+async function bp(path,opt){let err;for(const b of BP){try{const r=await fetch(b+path,opt);if(r.ok)return r;err=new Error("HTTP "+r.status)}catch(e){err=e}}throw err}
+async function zebraDevice(){const r=await bp("/default?type=printer");const t=await r.text();if(!t||t==="null")throw new Error("noprinter");return JSON.parse(t)}
+const st=m=>{$("st").textContent=m};
+function bpHelp(e){st(e&&e.message==="noprinter"?"Browser Print chạy rồi nhưng chưa chọn máy in mặc định: mở Browser Print > Settings > chọn ZD411.":"Không kết nối được Zebra Browser Print. Mở app Browser Print trên máy tính này (iPad không dùng được), rồi bấm lại. Lần đầu nó sẽ hỏi cho phép trang này: chọn Yes.")}
+$("test").addEventListener("click",async()=>{st("Đang tìm máy in…");try{const d=await zebraDevice();st("✓ Thấy máy in: "+(d.name||"Zebra")+" ("+(d.connection||"")+")")}catch(e){bpHelp(e)}});
+$("print").addEventListener("click",async()=>{
   const c=Math.max(1,Math.min(50,parseInt($("cp").value,10)||1));
-  $("printArea").innerHTML=labelHTML().repeat(c);
-  const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);
-  h.push({n:items[sel][0],c,by:$("by").value.trim().toUpperCase(),t:Date.now()});store.set("hist",h);renderHist();
-  setTimeout(()=>window.print(),50);
+  const log=()=>{const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);h.push({n:items[sel][0],c,by:$("by").value.trim().toUpperCase(),t:Date.now()});store.set("hist",h);renderHist()};
+  if($("via").value==="dlg"){$("printArea").innerHTML=labelHTML().repeat(c);log();setTimeout(()=>window.print(),50);return}
+  st("Đang gửi tem tới máy in…");
+  try{
+    try{await document.fonts.load("900 20px Nunito")}catch(e){}
+    const dev=await zebraDevice(),zpl=toZPL(+$("dpi").value,c);
+    await bp("/write",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({device:dev,data:zpl})});
+    log();st("✓ Đã gửi "+c+" tem tới "+(dev.name||"máy in")+".");
+  }catch(e){bpHelp(e)}
 });
+$("dpi").value=store.get("dpi","8");$("via").value=store.get("via","bp");
+$("dpi").addEventListener("change",()=>store.set("dpi",$("dpi").value));
+$("via").addEventListener("change",()=>store.set("via",$("via").value));
 
 all();renderHist();
 }
