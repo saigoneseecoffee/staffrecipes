@@ -183,7 +183,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
 <script>
 {
 const DEF=[
- // [en, vn, amount, unit h|d, storage, cat]  — d = ngày, tính ngày prep là ngày 1
+ // [en, vn, amount, unit h|d, storage, cat]  — d = ngày (N × 24 tiếng từ lúc prep)
  ["Cream Foam","Kem foam","48","h","Fridge","Drinks"],
  ["Salted Cream","Kem muối","48","h","Fridge","Drinks"],
  ["Cheese Foam","Kem phô mai","48","h","Fridge","Drinks"],
@@ -238,10 +238,9 @@ const tm=d=>{let h=d.getHours(),ap=h<12?"AM":"PM";h=h%12||12;return h+":"+pad(d.
 const lifeTxt=it=>it[3]==="h"?it[2]+" giờ / hrs":it[2]+" ngày / days";
 
 function useBy(it,prep){
+  // Hạn = giờ prep + đúng số giờ (ngày = N × 24 tiếng)
   const d=new Date(prep);
-  if(it[3]==="h"){d.setTime(d.getTime()+(+it[2])*3600e3);return{d,end:false}}
-  // days: ngày prep = ngày 1, hết hạn cuối ngày thứ N
-  d.setDate(d.getDate()+(+it[2])-1);d.setHours(23,59,0,0);return{d,end:true}
+  d.setTime(d.getTime()+(+it[2])*(it[3]==="h"?1:24)*3600e3);return{d,end:false}
 }
 
 // size select
