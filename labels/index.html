@@ -6,7 +6,8 @@
 <title>Saigonesee Prep Labels</title>
 <meta name="theme-color" content="#faf7f0">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" id="mf" href="manifest.webmanifest">
+<script>try{if(location.hash==="#tram"||/[?&]tram=1/.test(location.search)||localStorage.getItem("sgl_station")==="1")document.getElementById("mf").href="manifest-tram.webmanifest"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style id="pagesize">@page{size:57mm 32mm;margin:0}</style>
@@ -470,7 +471,7 @@ $("newCode").addEventListener("click",()=>{const b=$("newCode");if(b.dataset.arm
 function route(){
   const h=location.hash;
   if(h.startsWith("#join-")){const c=h.slice(6).replace(/[^a-z0-9]/g,"");if(c.length>=8){code=c;store.set("code",code);$("via").value="send";store.set("via2","send");st("✓ Điện thoại đã nối máy in tiệm. Chọn món rồi bấm In tem.")}history.replaceState(null,"",location.pathname);renderPair();return}
-  if(h==="#tram"){store.set("station",1);startStation();return}
+  if(h==="#tram"||/[?&]tram=1/.test(location.search)){store.set("station",1);startStation();return}
   if(store.get("station",0))startStation();
 }
 $("exitSt").addEventListener("click",()=>{const b=$("exitSt");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Bấm lần nữa để tắt";setTimeout(()=>{b.dataset.arm="";b.textContent="Tắt chế độ trạm trên máy này"},3000);return}
