@@ -124,7 +124,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
       <label class="f">Bảo quản<select id="qS"><option>Fridge</option><option>Room temp</option><option>Freezer</option></select></label>
       <label class="f">Số tem<input id="qC" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
     </div>
-    <label class="chk"><input type="checkbox" id="qSave" checked> Lưu món này vào danh sách bên dưới</label>
+    <label class="chk"><input type="checkbox" id="qSave" checked> Lưu món này vào danh sách (cả tiệm thấy)</label>
     <div class="btns"><button class="pri" id="qGo">🖨 In ngay</button></div>
     <p class="note" id="qMsg" style="color:var(--ink)"></p>
   </div>
@@ -147,7 +147,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
       <label class="f">Nhóm<select id="eC"><option>Drinks</option><option>Bánh mì</option><option>Kitchen</option></select></label>
     </div>
     <div class="btns"><button id="eSave">Lưu món</button><button id="eDel">Xoá món đang chọn</button><button id="eReset" class="sm">Về danh sách gốc</button></div>
-    <p class="note">Món mới chỉ lưu trên máy này (iPad/máy tính đang dùng).</p>
+    <p class="note">Món lưu ở đây cả tiệm đều thấy. Muốn xoá món hoặc sửa nhiều món: sửa trong Google Sheet "Saigonesee Tem - Danh sách món".</p>
   </details>
 </section>
 
@@ -230,6 +230,8 @@ const DAYVN=["CN","T2","T3","T4","T5","T6","T7"];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("sgl_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("sgl_"+k,JSON.stringify(v))}catch(e){}}};
 let items=store.get("items",null)||DEF.map(a=>a.slice());
+// Danh sách món chung (Google Sheet "Saigonesee Tem - Danh sách món" qua Apps Script). Để trống = chỉ lưu trên máy.
+const API="";
 let cat="All",sel=store.get("sel",0),quick=null;
 const cur=()=>quick||items[sel]||items[0];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -298,6 +300,7 @@ $("eSave").addEventListener("click",()=>{
   const i=items.findIndex(x=>x[0].toLowerCase()===en.toLowerCase());
   if(i>=0){items[i]=row;sel=i}else{items.push(row);sel=items.length-1}
   store.set("items",items);store.set("sel",sel);all();
+  if(shared)pushItem(row).then(ok=>{$("st").textContent=ok?"✓ Đã lưu món vào danh sách chung.":"Chưa lưu được vào danh sách chung, kiểm tra mạng."});
 });
 $("eDel").addEventListener("click",()=>{
   const b=$("eDel");
@@ -505,6 +508,17 @@ try{if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").ca
 window.addEventListener("hashchange",route);
 $("via").addEventListener("change",()=>{$("via").dataset.touched="1"});
 const _vStored=store.get("via2",null);if(!_vStored&&code)$("via").value="send";
+// ---- Đồng bộ danh sách món chung ----
+const shared=!!API;
+if(shared){const c=store.get("shared",null);if(Array.isArray(c)&&c.length)items=c;$("eDel").hidden=true;$("eReset").hidden=true}
+function takeList(j){if(j&&Array.isArray(j.items)&&j.items.length){const name=(items[sel]||[])[0];items=j.items;store.set("shared",items);const i=items.findIndex(x=>x[0]===name);sel=i>=0?i:0;renderTabs();renderGrid();if(!quick)renderPreview()}}
+async function pullList(){if(!shared)return;try{const r=await fetch(API);takeList(await r.json())}catch(e){}}
+async function pushItem(it){
+  if(!shared)return false;
+  try{const r=await fetch(API,{method:"POST",body:JSON.stringify({action:"add",item:it,by:$("by").value.trim().toUpperCase()})});takeList(await r.json());return true}catch(e){return false}
+}
+pullList();setInterval(pullList,5*60e3);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Nhập nhanh ----
 $("qBy").value=store.get("by","");
 $("qGo").addEventListener("click",()=>{
@@ -513,7 +527,7 @@ $("qGo").addEventListener("click",()=>{
   if(!(n>0)){$("qMsg").textContent="Gõ số ngày (hoặc giờ) hạn dùng.";$("qN").focus();return}
   const by=$("qBy").value.trim().toUpperCase();
   quick=[name,"",String(n),$("qU").value,$("qS").value,"Khác"];
-  if($("qSave").checked){const i=items.findIndex(x=>x[0].toLowerCase()===name.toLowerCase());if(i>=0)items[i]=quick.slice();else items.push(quick.slice());store.set("items",items);renderTabs();renderGrid()}
+  if($("qSave").checked){if(shared){pushItem(quick.slice()).then(ok=>{if(!ok)$("qMsg").textContent+=" · Chưa lưu được vào danh sách chung (mất mạng)"})}else{const i=items.findIndex(x=>x[0].toLowerCase()===name.toLowerCase());if(i>=0)items[i]=quick.slice();else items.push(quick.slice());store.set("items",items);renderTabs();renderGrid()}}
   $("by").value=by;store.set("by",by);$("cp").value=String(Math.max(1,Math.min(50,parseInt($("qC").value,10)||1)));
   $("pt").value=localISO(new Date());renderPreview();
   const u=useBy(quick,new Date());$("qMsg").textContent="Hết hạn: "+DAYS[u.d.getDay()]+" "+fmt(u.d)+" "+(u.end?"cuối ngày":tm(u.d));
