@@ -14,6 +14,7 @@
 <style>
 :root{--bg:#faf7f0;--panel:#f1ebdc;--card:#fff;--line:#c9bfa9;--ink:#111;--muted:#5a5348;--brand:#7a5f00;--yel:#f3d03e;--err:#a3261b}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Be Vietnam Pro",system-ui,sans-serif}
 h1,h2,.big{font-family:Nunito,system-ui,sans-serif}
 header{background:var(--ink);color:var(--yel);padding:14px max(4vw,14px);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -125,6 +126,10 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
       <label class="f">Số tem<input id="qC" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
     </div>
     <label class="chk"><input type="checkbox" id="qSave" checked> Lưu món này vào danh sách (cả tiệm thấy)</label>
+    <div id="pairBox" style="margin-top:10px;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px">
+      <div id="pairTxt" style="font-weight:700"></div>
+      <div id="pairForm" class="row" style="margin-top:6px"><input id="pairCode" placeholder="Mã trạm (xem trên tablet)" autocapitalize="none" autocomplete="off"><button id="pairGo">Nối máy in</button></div>
+    </div>
     <div class="btns"><button class="pri" id="qGo">🖨 In ngay</button></div>
     <p class="note" id="qMsg" style="color:var(--ink)"></p>
   </div>
@@ -425,8 +430,17 @@ let code=store.get("code","");
 const topic=()=>"saigonesee-lbl-"+code;
 const joinURL=()=>location.origin+location.pathname+"#join-"+code;
 function renderPair(){
+  const isSt=!!store.get("station",0);
+  $("pairBox").hidden=isSt;
+  $("pairTxt").textContent=code?"✓ Đã nối máy in tiệm (mã "+code+")":"⚠ Điện thoại chưa nối máy in tiệm. Gõ mã trạm hiện trên tablet rồi bấm Nối.";
+  $("pairTxt").style.color=code?"#1d7a3a":"var(--err)";
+  $("pairForm").hidden=!!code&&!$("pairBox").dataset.edit;
+  if(code){$("pairTxt").innerHTML+=' <a href="#" id="pairChg" style="color:var(--ink);font-weight:500">đổi</a>';$("pairChg").onclick=e=>{e.preventDefault();$("pairBox").dataset.edit="1";$("pairCode").value=code;renderPair()}}
   $("pair").innerHTML=code?`Đã nối trạm in tiệm (mã ${esc(code.slice(0,4))}…). <a href="#tram">Mở chế độ Trạm in</a>`:`Chưa nối trạm in. Quét mã QR trên tablet ở tiệm. <a href="#tram">Mở chế độ Trạm in (tablet)</a>`;
 }
+$("pairGo").addEventListener("click",()=>{const c=$("pairCode").value.trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+  if(c.length<8){$("pairTxt").textContent="Mã trạm phải có 10 ký tự, xem dưới mã QR trên tablet.";return}
+  code=c;store.set("code",code);$("via").value="send";store.set("via2","send");delete $("pairBox").dataset.edit;renderPair()});
 async function sendJob(job){
   if(!code){st("Điện thoại chưa nối trạm in: quét mã QR trên tablet trước.");return false}
   st("Đang gửi tới máy in tiệm…");
@@ -507,7 +521,7 @@ $("exitSt").addEventListener("click",()=>{const b=$("exitSt");if(b.dataset.arm!=
 try{if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 window.addEventListener("hashchange",route);
 $("via").addEventListener("change",()=>{$("via").dataset.touched="1"});
-const _vStored=store.get("via2",null);if(!_vStored&&code)$("via").value="send";
+const _vStored=store.get("via2",null);if(code&&!store.get("station",0)&&(!_vStored||_vStored==="dlg"||_vStored==="share"))$("via").value="send";
 // ---- Đồng bộ danh sách món chung ----
 const shared=!!API;
 if(shared){const c=store.get("shared",null);if(Array.isArray(c)&&c.length)items=c;$("eDel").hidden=true;$("eReset").hidden=true}
