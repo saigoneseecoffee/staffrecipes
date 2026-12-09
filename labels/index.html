@@ -98,7 +98,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
   <h2>2. Kiểm tem rồi in / Check &amp; print</h2>
   <div class="stage" id="stage"></div>
   <div class="row">
-    <label class="f">Prep lúc / Prepped at<input id="pt" type="datetime-local"></label>
+    <label class="f">Prep lúc / Prepped at <span id="today" style="color:var(--ink)"></span><input id="pt" type="datetime-local"></label>
     <label class="f">Người làm / By (initials)<input id="by" maxlength="6" placeholder="vd: QN" autocapitalize="characters"></label>
   </div>
   <div class="row">
@@ -111,10 +111,10 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
   </div>
   <div class="row">
     <label class="f">Máy in / Printer<select id="dpi"><option value="8">Zebra ZD411 · 203 dpi</option><option value="12">Zebra ZD411 · 300 dpi</option></select></label>
-    <label class="f">Cách in / Print via<select id="via"><option value="bp">Zebra Browser Print (in thẳng)</option><option value="dlg">Hộp in trình duyệt (driver)</option></select></label>
+    <label class="f">Cách in / Print via<select id="via"><option value="dlg">Tablet Android / hộp in Chrome</option><option value="share">Gửi ảnh tem sang app Zebra</option><option value="bp">Máy tính · Zebra Browser Print</option></select></label>
   </div>
   <div class="btns"><button class="pri" id="print">🖨 In tem / Print</button><button id="now" class="sm">Giờ hiện tại</button><button id="test" class="sm">Kiểm máy in</button></div>
-  <p class="note" id="st">In thẳng cần máy tính nối ZD411 (USB hoặc mạng) và cài Zebra Browser Print.</p>
+  <p class="note" id="st">Trên tablet: bấm In tem, chọn máy ZD411 và đúng khổ tem trong hộp in.</p>
   <details class="edit"><summary>Tem đã in hôm nay / Printed log</summary><ul class="hist" id="hist"></ul></details>
 </section>
 </main>
@@ -310,6 +310,16 @@ $("test").addEventListener("click",async()=>{st("Đang tìm máy in…");try{con
 $("print").addEventListener("click",async()=>{
   const c=Math.max(1,Math.min(50,parseInt($("cp").value,10)||1));
   const log=()=>{const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);h.push({n:items[sel][0],c,by:$("by").value.trim().toUpperCase(),t:Date.now()});store.set("hist",h);renderHist()};
+  if($("via").value==="share"){
+    try{
+      try{await document.fonts.load("900 20px Nunito")}catch(e){}
+      const{c:cv}=drawZ(+$("dpi").value);
+      const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
+      const f=new File([blob],"saigonesee-label.png",{type:"image/png"});
+      if(!(navigator.canShare&&navigator.canShare({files:[f]})))throw new Error("noshare");
+      await navigator.share({files:[f],title:"Saigonesee label"});log();st("Đã gửi ảnh tem. Trong app Zebra nhớ đặt số bản in = "+c+".");
+    }catch(e){if(e&&e.name==="AbortError")st("Đã huỷ.");else st("Máy này không gửi ảnh được. Chọn cách in \"Tablet Android / hộp in Chrome\".")}
+    return}
   if($("via").value==="dlg"){$("printArea").innerHTML=labelHTML().repeat(c);log();setTimeout(()=>window.print(),50);return}
   st("Đang gửi tem tới máy in…");
   try{
@@ -319,9 +329,10 @@ $("print").addEventListener("click",async()=>{
     log();st("✓ Đã gửi "+c+" tem tới "+(dev.name||"máy in")+".");
   }catch(e){bpHelp(e)}
 });
-$("dpi").value=store.get("dpi","8");$("via").value=store.get("via","bp");
+$("dpi").value=store.get("dpi","8");$("via").value=store.get("via2",/Android|iPad|iPhone/i.test(navigator.userAgent)?"dlg":"bp");
+{const d=new Date();$("today").textContent="· hôm nay máy ghi "+DAYS[d.getDay()]+" "+fmt(d)+"/"+d.getFullYear();}
 $("dpi").addEventListener("change",()=>store.set("dpi",$("dpi").value));
-$("via").addEventListener("change",()=>store.set("via",$("via").value));
+$("via").addEventListener("change",()=>store.set("via2",$("via").value));
 
 all();renderHist();
 }
