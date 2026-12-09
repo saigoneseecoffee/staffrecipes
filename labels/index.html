@@ -62,7 +62,8 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
   body{background:#fff}
   header,main{display:none!important}
   #printArea{display:block}
-  #printArea .lab{box-shadow:none;page-break-after:always;break-after:page}
+  #printArea .lab{box-shadow:none}
+  #printArea>div:last-child{page-break-after:auto!important;break-after:auto!important}
   #printArea .lab:last-child{page-break-after:auto;break-after:auto}
 }
 </style>
@@ -112,6 +113,10 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
   <div class="row">
     <label class="f">Máy in / Printer<select id="dpi"><option value="8">Zebra ZD411 · 203 dpi</option><option value="12">Zebra ZD411 · 300 dpi</option></select></label>
     <label class="f">Cách in / Print via<select id="via"><option value="dlg">Tablet Android / hộp in Chrome</option><option value="share">Gửi ảnh tem sang app Zebra</option><option value="bp">Máy tính · Zebra Browser Print</option></select></label>
+  </div>
+  <div class="row">
+    <label class="f">Xoay tem / Rotate<select id="rot"><option value="90">Xoay 90° (tablet)</option><option value="270">Xoay 270° (nếu chữ bị ngược)</option><option value="0">Không xoay</option></select></label>
+    <label class="f">Phóng to / Fill<select id="fill"><option value="1">100%</option><option value="1.04">104%</option><option value="0.96">96%</option></select></label>
   </div>
   <div class="btns"><button class="pri" id="print">🖨 In tem / Print</button><button id="now" class="sm">Giờ hiện tại</button><button id="test" class="sm">Kiểm máy in</button></div>
   <p class="note" id="st">Trên tablet: bấm In tem, chọn máy ZD411 và đúng khổ tem trong hộp in.</p>
@@ -218,7 +223,7 @@ function renderPreview(){
   $("stage").innerHTML=labelHTML();
   $("life").value=it?lifeTxt(it)+" · "+it[4]:"";
   const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0];
-  $("pagesize").textContent=`@page{size:${s[2]}mm ${s[3]}mm;margin:0}`;
+  const R=+($("rot")&&$("rot").value||0)%180!==0;$("pagesize").textContent=R?`@page{size:${s[3]}mm ${s[2]}mm;margin:0}`:`@page{size:${s[2]}mm ${s[3]}mm;margin:0}`;
   if(it){$("eEn").value=it[0];$("eVn").value=it[1];$("eN").value=it[2];$("eU").value=it[3];$("eS").value=it[4];$("eC").value=it[5]}
 }
 function all(){renderTabs();renderGrid();renderPreview()}
@@ -314,14 +319,20 @@ $("print").addEventListener("click",async()=>{
   if($("via").value==="share"){
     try{
       try{await document.fonts.load("900 20px Nunito")}catch(e){}
-      const{c:cv}=drawZ(+$("dpi").value);
+      let{c:cv}=drawZ(+$("dpi").value);
+      const rot=+$("rot").value;if(rot){const r=document.createElement("canvas");r.width=cv.height;r.height=cv.width;const g=r.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,r.width,r.height);g.translate(rot===90?r.width:0,rot===90?0:r.height);g.rotate(rot*Math.PI/180);g.drawImage(cv,0,0);cv=r}
       const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
       const f=new File([blob],"saigonesee-label.png",{type:"image/png"});
       if(!(navigator.canShare&&navigator.canShare({files:[f]})))throw new Error("noshare");
       await navigator.share({files:[f],title:"Saigonesee label"});log();st("Đã gửi ảnh tem. Trong app Zebra nhớ đặt số bản in = "+c+".");
     }catch(e){if(e&&e.name==="AbortError")st("Đã huỷ.");else st("Máy này không gửi ảnh được. Chọn cách in \"Tablet Android / hộp in Chrome\".")}
     return}
-  if($("via").value==="dlg"){$("printArea").innerHTML=labelHTML().repeat(c);log();setTimeout(()=>window.print(),50);return}
+  if($("via").value==="dlg"){
+    const sz=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0],rot=+$("rot").value,k=+$("fill").value,W=sz[2],H=sz[3];
+    const pw=rot%180?H:W,ph=rot%180?W:H;
+    const tf=rot===90?`translateX(${H}mm) rotate(90deg)`:rot===270?`translateY(${W}mm) rotate(-90deg)`:"none";
+    const one=`<div style="width:${pw}mm;height:${ph}mm;overflow:hidden;position:relative;break-after:page;page-break-after:always"><div style="transform-origin:0 0;transform:scale(${k});width:${pw}mm;height:${ph}mm"><div style="transform-origin:0 0;transform:${tf}">${labelHTML()}</div></div></div>`;
+    $("printArea").innerHTML=one.repeat(c);log();setTimeout(()=>window.print(),50);return}
   st("Đang gửi tem tới máy in…");
   try{
     try{await document.fonts.load("900 20px Nunito")}catch(e){}
@@ -333,6 +344,9 @@ $("print").addEventListener("click",async()=>{
 $("dpi").value=store.get("dpi","8");$("via").value=store.get("via2",/Android|iPad|iPhone/i.test(navigator.userAgent)?"dlg":"bp");
 {const d=new Date();$("today").textContent="· hôm nay máy ghi "+DAYS[d.getDay()]+" "+fmt(d)+"/"+d.getFullYear();}
 $("dpi").addEventListener("change",()=>store.set("dpi",$("dpi").value));
+$("rot").value=store.get("rot","90");$("fill").value=store.get("fill","1");
+$("rot").addEventListener("change",()=>{store.set("rot",$("rot").value);renderPreview()});
+$("fill").addEventListener("change",()=>store.set("fill",$("fill").value));renderPreview();
 $("via").addEventListener("change",()=>store.set("via2",$("via").value));
 
 all();renderHist();
