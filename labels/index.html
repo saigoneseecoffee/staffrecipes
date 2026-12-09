@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saigonesee Prep Labels</title>
+<meta name="theme-color" content="#faf7f0">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style id="pagesize">@page{size:57mm 32mm;margin:0}</style>
+<style>
+:root{--bg:#faf7f0;--panel:#f1ebdc;--card:#fff;--line:#c9bfa9;--ink:#111;--muted:#5a5348;--brand:#7a5f00;--yel:#f3d03e;--err:#a3261b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Be Vietnam Pro",system-ui,sans-serif}
+h1,h2,.big{font-family:Nunito,system-ui,sans-serif}
+header{background:var(--ink);color:var(--yel);padding:14px max(4vw,14px);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-size:24px;font-weight:900}
+header a{color:var(--yel);font-size:14px}
+main{max-width:1180px;margin:0 auto;padding:16px max(3vw,12px) 60px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:14px}
+.box h2{margin:0 0 10px;font-size:19px}
+input,select,button{font:inherit;font-size:16px}
+input,select{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+button{min-height:44px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);padding:8px 16px;font-weight:600;cursor:pointer}
+button.pri{background:var(--ink);color:var(--yel);font-family:Nunito,system-ui,sans-serif;font-weight:900;font-size:19px}
+button.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tabs button{min-height:36px;padding:4px 12px;font-size:14px}
+.tabs button.on{background:var(--yel)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:58vh;overflow:auto;padding:2px}
+.it{border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:9px 10px;text-align:left;border-radius:12px;min-height:64px;font-weight:500;display:block;width:100%}
+.it b{display:block;font-family:Nunito,system-ui,sans-serif;font-size:16px;line-height:1.15}
+.it small{color:var(--muted);font-size:13px}
+.it.on{background:var(--yel);border-color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+label.f{display:block;font-size:14px;color:var(--muted);font-weight:600}
+label.f>input,label.f>select{margin-top:3px}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.stage{background:var(--panel);border-radius:12px;padding:18px;display:flex;justify-content:center;align-items:center;min-height:200px;overflow:auto}
+/* the label itself (sized in mm by script) */
+.lab{background:#fff;color:#000;font-family:Nunito,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:1.6mm 2mm;line-height:1.05;box-shadow:0 2px 10px #0003}
+.lab .nm{font-weight:900;font-size:var(--nm,4.4mm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab .vn{font-weight:700;font-size:2.6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.3mm}
+.lab .ub{display:flex;align-items:center;gap:1.5mm;margin-top:auto}
+.lab .day{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#000;color:#fff;font-weight:900;font-size:4.2mm;padding:.6mm 1.4mm;border-radius:1mm}
+.lab .ubt{font-weight:900;font-size:3.6mm;white-space:nowrap}
+.lab .ubt i{font-style:normal;display:block;font-size:2.2mm;font-weight:800}
+.lab .meta{display:flex;justify-content:space-between;gap:1mm;font-size:2.4mm;font-weight:700;margin-top:.8mm;white-space:nowrap}
+.lab.tall .nm{white-space:normal}
+.lab.tall .meta{flex-direction:column;font-size:3.4mm}
+.lab.tall .vn{font-size:3.8mm}.lab .day{flex:none}.lab.tall .ub{flex-direction:column;align-items:flex-start;gap:1mm}.lab.tall .day{font-size:6mm}.lab.tall .ubt{font-size:5.2mm}.lab.tall .ubt i{font-size:3mm}
+.hist{list-style:none;margin:0;padding:0;font-size:14px}
+.hist li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.edit{border-top:1px dashed var(--line);margin-top:12px;padding-top:8px}
+details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#printArea{display:none}
+@media print{
+  body{background:#fff}
+  header,main{display:none!important}
+  #printArea{display:block}
+  #printArea .lab{box-shadow:none;page-break-after:always;break-after:page}
+  #printArea .lab:last-child{page-break-after:auto;break-after:auto}
+}
+</style>
+</head>
+<body>
+<header><h1>Saigonesee · Prep Labels</h1><a href="../">← Recipe</a></header>
+<main>
+<section class="box">
+  <h2>1. Chọn món prep / Pick item</h2>
+  <input id="q" type="search" placeholder="Tìm / Search… (foam, boba, pate…)" autocomplete="off">
+  <div class="tabs" id="tabs"></div>
+  <div class="grid" id="grid"></div>
+  <details class="edit">
+    <summary>＋ Thêm / sửa món (Add or edit item)</summary>
+    <div class="row">
+      <label class="f">Tên tiếng Anh<input id="eEn"></label>
+      <label class="f">Tên tiếng Việt<input id="eVn"></label>
+    </div>
+    <div class="row">
+      <label class="f">Hạn dùng<input id="eN" type="number" min="1" inputmode="numeric"></label>
+      <label class="f">Đơn vị<select id="eU"><option value="h">giờ / hours</option><option value="d">ngày / days</option></select></label>
+    </div>
+    <div class="row">
+      <label class="f">Bảo quản<select id="eS"><option>Fridge</option><option>Freezer</option><option>Room temp</option></select></label>
+      <label class="f">Nhóm<select id="eC"><option>Drinks</option><option>Bánh mì</option><option>Kitchen</option></select></label>
+    </div>
+    <div class="btns"><button id="eSave">Lưu món</button><button id="eDel">Xoá món đang chọn</button><button id="eReset" class="sm">Về danh sách gốc</button></div>
+    <p class="note">Món mới chỉ lưu trên máy này (iPad/máy tính đang dùng).</p>
+  </details>
+</section>
+
+<section class="box">
+  <h2>2. Kiểm tem rồi in / Check &amp; print</h2>
+  <div class="stage" id="stage"></div>
+  <div class="row">
+    <label class="f">Prep lúc / Prepped at<input id="pt" type="datetime-local"></label>
+    <label class="f">Người làm / By (initials)<input id="by" maxlength="6" placeholder="vd: QN" autocapitalize="characters"></label>
+  </div>
+  <div class="row">
+    <label class="f">Số lượng / Qty (tuỳ chọn)<input id="qty" maxlength="14" placeholder="vd: 2 L"></label>
+    <label class="f">Số tem / Copies<input id="cp" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
+  </div>
+  <div class="row">
+    <label class="f">Khổ tem / Label size<select id="sz"></select></label>
+    <label class="f">Hạn dùng / Shelf life<input id="life" readonly></label>
+  </div>
+  <div class="btns"><button class="pri" id="print">🖨 In tem / Print</button><button id="now" class="sm">Giờ hiện tại</button></div>
+  <p class="note">Khi hộp in hiện ra: chọn máy in tem, khổ giấy đúng loại tem, Margins = None, Scale 100%.</p>
+  <details class="edit"><summary>Tem đã in hôm nay / Printed log</summary><ul class="hist" id="hist"></ul></details>
+</section>
+</main>
+<div id="printArea"></div>
+
+<script>
+{
+const DEF=[
+ // [en, vn, amount, unit h|d, storage, cat]  — d = ngày, tính ngày prep là ngày 1
+ ["Cream Foam","Kem foam","48","h","Fridge","Drinks"],
+ ["Salted Cream","Kem muối","48","h","Fridge","Drinks"],
+ ["Cheese Foam","Kem phô mai","48","h","Fridge","Drinks"],
+ ["Pistachio Foam","Foam hạt dẻ cười","48","h","Fridge","Drinks"],
+ ["Coconut Slush Base","Cốt dừa đá xay","48","h","Fridge","Drinks"],
+ ["Coffee Concentrate","Cốt cà phê phin","3","d","Fridge","Drinks"],
+ ["Simple Syrup 1:1","Đường nước","7","d","Fridge","Drinks"],
+ ["Brown Sugar Syrup","Nước đường đen","3","d","Fridge","Drinks"],
+ ["Jasmine Tea (hand-brewed)","Trà lài pha tay","24","h","Fridge","Drinks"],
+ ["Boba Pearls","Trân châu","4","h","Room temp","Drinks"],
+ ["Matcha Mix","Matcha pha sẵn","24","h","Fridge","Drinks"],
+ ["Egg-Yolk Butter Spread","Bơ trứng (lòng đỏ sống)","2","d","Fridge","Bánh mì"],
+ ["Pickled Carrot & Daikon","Đồ chua","7","d","Fridge","Bánh mì"],
+ ["Pâté (opened)","Pate (đã mở)","3","d","Fridge","Bánh mì"],
+ ["Chả Lụa (opened)","Chả lụa (đã mở)","5","d","Fridge","Bánh mì"],
+ ["Giò Thủ (opened)","Giò thủ (đã mở)","5","d","Fridge","Bánh mì"],
+ ["Marinated Beef (raw)","Bò ướp (sống)","2","d","Fridge","Bánh mì"],
+ ["Marinated Pork (raw)","Heo ướp (sống)","2","d","Fridge","Bánh mì"],
+ ["Grilled Beef (cooked)","Bò nướng (chín)","3","d","Fridge","Bánh mì"],
+ ["Grilled Pork (cooked)","Heo nướng (chín)","3","d","Fridge","Bánh mì"],
+ ["Tofu (prepped)","Đậu hũ","3","d","Fridge","Bánh mì"],
+ ["Cut Cilantro","Ngò cắt","2","d","Fridge","Bánh mì"],
+ ["Sliced Cucumber","Dưa leo cắt","2","d","Fridge","Bánh mì"],
+ ["Sliced Jalapeño","Ớt jalapeño cắt","3","d","Fridge","Bánh mì"],
+ ["House Mayo / Sauce","Sốt mayo nhà làm","3","d","Fridge","Bánh mì"],
+ ["Beef Stew (Bò Kho)","Bò kho","3","d","Fridge","Kitchen"],
+ ["Egg Tart Filling","Nhân bánh tart trứng","2","d","Fridge","Kitchen"],
+ ["Egg Tarts (baked)","Bánh tart trứng (đã nướng)","1","d","Room temp","Kitchen"],
+ ["Spring Rolls (wrapped)","Gỏi cuốn (đã cuốn)","1","d","Fridge","Kitchen"],
+ ["Thawed Item","Đồ rã đông","1","d","Fridge","Kitchen"]
+];
+const SIZES=[
+ ["dymo","Dymo 30334 · 2¼×1¼ in",57,32],
+ ["brother29","Brother DK-1209 · 62×29 mm",62,29],
+ ["brother62","Brother DK-2205 · 62 mm × 40",62,40],
+ ["zebra21","Zebra · 2×1 in",51,25],
+ ["zebra22","Zebra · 2×2 in",51,51],
+ ["four","4×2 in",102,51]
+];
+const DAYS=["SUN","MON","TUE","WED","THU","FRI","SAT"];
+const DAYVN=["CN","T2","T3","T4","T5","T6","T7"];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem("sgl_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("sgl_"+k,JSON.stringify(v))}catch(e){}}};
+let items=store.get("items",null)||DEF.map(a=>a.slice());
+let cat="All",sel=store.get("sel",0);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const localISO=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());
+const fmt=d=>pad(d.getMonth()+1)+"/"+pad(d.getDate());
+const tm=d=>{let h=d.getHours(),ap=h<12?"AM":"PM";h=h%12||12;return h+":"+pad(d.getMinutes())+" "+ap};
+const lifeTxt=it=>it[3]==="h"?it[2]+" giờ / hrs":it[2]+" ngày / days";
+
+function useBy(it,prep){
+  const d=new Date(prep);
+  if(it[3]==="h"){d.setTime(d.getTime()+(+it[2])*3600e3);return{d,end:false}}
+  // days: ngày prep = ngày 1, hết hạn cuối ngày thứ N
+  d.setDate(d.getDate()+(+it[2])-1);d.setHours(23,59,0,0);return{d,end:true}
+}
+
+// size select
+$("sz").innerHTML=SIZES.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join("");
+$("sz").value=store.get("size","dymo");
+$("by").value=store.get("by","");
+$("pt").value=localISO(new Date());
+
+function renderTabs(){
+  const cats=["All",...new Set(items.map(i=>i[5]))];
+  $("tabs").innerHTML=cats.map(c=>`<button class="${c===cat?"on":""}" data-c="${esc(c)}">${c==="All"?"Tất cả":esc(c)}</button>`).join("");
+}
+function renderGrid(){
+  const q=$("q").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  const norm=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d");
+  $("grid").innerHTML=items.map((it,i)=>({it,i})).filter(({it})=>(cat==="All"||it[5]===cat)&&(!q||norm(it[0]+" "+it[1]).includes(q.replace(/đ/g,"d"))))
+   .map(({it,i})=>`<button class="it ${i===sel?"on":""}" data-i="${i}"><b>${esc(it[0])}</b><small>${esc(it[1])} · ${esc(it[2])}${it[3]==="h"?"h":"d"}</small></button>`).join("")||'<p class="note">Không thấy món. Thêm ở mục bên dưới.</p>';
+}
+function labelHTML(){
+  const it=items[sel]||items[0];if(!it)return"";
+  const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0];
+  const prep=$("pt").value?new Date($("pt").value):new Date();
+  const u=useBy(it,prep);
+  const tall=s[3]>=45;
+  const nmSize=Math.min(tall?7:5,Math.max(3.2,(s[2]-4)/Math.max(8,it[0].length)*1.9));
+  const by=$("by").value.trim().toUpperCase(),qty=$("qty").value.trim();
+  return `<div class="lab ${tall?"tall":""}" style="width:${s[2]}mm;height:${s[3]}mm;--nm:${nmSize.toFixed(2)}mm">
+   <div class="nm">${esc(it[0])}</div><div class="vn">${esc(it[1])}</div>
+   <div class="ub"><span class="day">${DAYS[u.d.getDay()]}</span><span class="ubt"><i>USE BY · HẠN DÙNG</i>${fmt(u.d)} ${u.end?"end of day":tm(u.d)}</span></div>
+   <div class="meta"><span>Prep ${fmt(prep)} ${tm(prep)}</span><span>${esc(it[4])}${qty?" · "+esc(qty):""}${by?" · "+esc(by):""}</span></div>
+  </div>`;
+}
+function renderPreview(){
+  const it=items[sel];
+  $("stage").innerHTML=labelHTML();
+  $("life").value=it?lifeTxt(it)+" · "+it[4]:"";
+  const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0];
+  $("pagesize").textContent=`@page{size:${s[2]}mm ${s[3]}mm;margin:0}`;
+  if(it){$("eEn").value=it[0];$("eVn").value=it[1];$("eN").value=it[2];$("eU").value=it[3];$("eS").value=it[4];$("eC").value=it[5]}
+}
+function all(){renderTabs();renderGrid();renderPreview()}
+
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.c;renderTabs();renderGrid()});
+$("grid").addEventListener("click",e=>{const b=e.target.closest(".it");if(!b)return;sel=+b.dataset.i;store.set("sel",sel);renderGrid();renderPreview();if(innerWidth<820)$("stage").scrollIntoView({behavior:"smooth",block:"center"})});
+$("q").addEventListener("input",renderGrid);
+["pt","qty","sz","by"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="sz")store.set("size",$("sz").value);if(id==="by")store.set("by",$("by").value.trim().toUpperCase());renderPreview()}));
+$("now").addEventListener("click",()=>{$("pt").value=localISO(new Date());renderPreview()});
+
+$("eSave").addEventListener("click",()=>{
+  const en=$("eEn").value.trim(),n=parseInt($("eN").value,10);
+  if(!en||!(n>0)){$("eEn").focus();return}
+  const row=[en,$("eVn").value.trim()||en,String(n),$("eU").value,$("eS").value,$("eC").value];
+  const i=items.findIndex(x=>x[0].toLowerCase()===en.toLowerCase());
+  if(i>=0){items[i]=row;sel=i}else{items.push(row);sel=items.length-1}
+  store.set("items",items);store.set("sel",sel);all();
+});
+$("eDel").addEventListener("click",()=>{
+  const b=$("eDel");
+  if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Bấm lần nữa để xoá";setTimeout(()=>{b.dataset.arm="";b.textContent="Xoá món đang chọn"},3000);return}
+  items.splice(sel,1);sel=0;store.set("items",items);store.set("sel",0);b.dataset.arm="";b.textContent="Xoá món đang chọn";all();
+});
+$("eReset").addEventListener("click",()=>{
+  const b=$("eReset");
+  if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Bấm lần nữa để chắc";setTimeout(()=>{b.dataset.arm="";b.textContent="Về danh sách gốc"},3000);return}
+  items=DEF.map(a=>a.slice());sel=0;store.set("items",items);store.set("sel",0);b.dataset.arm="";b.textContent="Về danh sách gốc";all();
+});
+
+function renderHist(){
+  const today=new Date().toDateString();
+  const h=store.get("hist",[]).filter(x=>new Date(x.t).toDateString()===today);
+  $("hist").innerHTML=h.length?h.slice().reverse().map(x=>`<li><span>${esc(x.n)} ×${x.c}</span><span>${esc(x.by||"")} ${tm(new Date(x.t))}</span></li>`).join(""):'<li><span class="note">Chưa in tem nào hôm nay.</span></li>';
+}
+$("print").addEventListener("click",()=>{
+  const c=Math.max(1,Math.min(50,parseInt($("cp").value,10)||1));
+  $("printArea").innerHTML=labelHTML().repeat(c);
+  const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);
+  h.push({n:items[sel][0],c,by:$("by").value.trim().toUpperCase(),t:Date.now()});store.set("hist",h);renderHist();
+  setTimeout(()=>window.print(),50);
+});
+
+all();renderHist();
+}
+</script>
+</body>
+</html>
