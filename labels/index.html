@@ -156,6 +156,7 @@ const DEF=[
  ["Thawed Item","Đồ rã đông","1","d","Fridge","Kitchen"]
 ];
 const SIZES=[
+ ["shop","2×1 in · tem tiệm (1.92×1.05)",48.8,26.7],
  ["z2125","2.25×1.25 in (57×32 mm)",57,32],
  ["z21","2×1 in (51×25 mm)",51,25],
  ["z2215","2.25×1.5 in (57×38 mm)",57,38],
@@ -184,7 +185,7 @@ function useBy(it,prep){
 
 // size select
 $("sz").innerHTML=SIZES.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join("");
-$("sz").value=store.get("size","z2125");if(!$("sz").value)$("sz").value="z2125";
+$("sz").value=store.get("size2","shop");if(!$("sz").value)$("sz").value="shop";
 $("by").value=store.get("by","");
 $("pt").value=localISO(new Date());
 
@@ -225,7 +226,7 @@ function all(){renderTabs();renderGrid();renderPreview()}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.c;renderTabs();renderGrid()});
 $("grid").addEventListener("click",e=>{const b=e.target.closest(".it");if(!b)return;sel=+b.dataset.i;store.set("sel",sel);renderGrid();renderPreview();if(innerWidth<820)$("stage").scrollIntoView({behavior:"smooth",block:"center"})});
 $("q").addEventListener("input",renderGrid);
-["pt","qty","sz","by"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="sz")store.set("size",$("sz").value);if(id==="by")store.set("by",$("by").value.trim().toUpperCase());renderPreview()}));
+["pt","qty","sz","by"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="sz")store.set("size2",$("sz").value);if(id==="by")store.set("by",$("by").value.trim().toUpperCase());renderPreview()}));
 $("now").addEventListener("click",()=>{$("pt").value=localISO(new Date());renderPreview()});
 
 $("eSave").addEventListener("click",()=>{
