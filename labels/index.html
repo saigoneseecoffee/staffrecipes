@@ -419,7 +419,7 @@ async function usbOpen(d){
   throw new Error("noep");
 }
 async function usbAuto(){try{const ds=await navigator.usb.getDevices();const d=ds.find(x=>x.vendorId===0x0a5f)||ds[0];if(d)await usbOpen(d)}catch(e){usbFail(e)}}
-function usbFail(e){dev=null;lamp("lUsb",false,/claim|busy|Unable/i.test(String(e&&e.message))?"Máy in đang bị app khác giữ: tắt Print Station (Force stop) rồi bấm Kết nối":"Máy in: chưa kết nối, bấm nút Kết nối")}
+function usbFail(e){dev=null;lamp("lUsb",false,/claim|busy|Unable/i.test(String(e&&e.message))?"Máy in đang bị nơi khác giữ: đóng tab Chrome đang mở trang tem (hoặc Force stop Print Station) rồi bấm Kết nối":"Máy in: chưa kết nối, bấm nút Kết nối")}
 async function usbWrite(z){const b=new TextEncoder().encode(z);for(let i=0;i<b.length;i+=16384)await dev.transferOut(epOut,b.slice(i,i+16384))}
 function addJob(txt,ok){const li=document.createElement("li");li.innerHTML=`<span>${esc(txt)}</span><span>${ok===true?"✓":ok===false?"✗":"…"} ${tm(new Date())}</span>`;$("jobs").prepend(li);while($("jobs").children.length>40)$("jobs").lastChild.remove();return li}
 async function pump(){
@@ -463,7 +463,11 @@ function startStation(){
   if("usb" in navigator){usbAuto();navigator.usb.addEventListener("disconnect",e=>{if(e.device===dev)usbFail()});navigator.usb.addEventListener("connect",()=>usbAuto())}
   else lamp("lUsb",false,"Trình duyệt này không có WebUSB: dùng Chrome trên tablet");
 }
-document.addEventListener("visibilitychange",()=>{if(stationOn&&document.visibilityState==="visible"){wake();if(!es||es.readyState===2)listen()}});
+async function usbRelease(){const d=dev;dev=null;if(d){try{await d.close()}catch(e){}}lamp("lUsb",null,"Máy in: tạm nhả (trang đang ở nền)")}
+document.addEventListener("visibilitychange",()=>{if(!stationOn)return;
+  if(document.visibilityState==="visible"){wake();if(!es||es.readyState===2)listen();if(!dev&&"usb" in navigator)usbAuto()}
+  else usbRelease()});
+window.addEventListener("pagehide",()=>{if(dev){try{dev.close()}catch(e){}}});
 $("uCon").addEventListener("click",async()=>{try{const d=await navigator.usb.requestDevice({filters:[{vendorId:0x0a5f}]});await usbOpen(d)}catch(e){if(e&&e.name!=="NotFoundError")usbFail(e)}});
 $("uTest").addEventListener("click",()=>enqueue(makeJob()));
 $("newCode").addEventListener("click",()=>{const b=$("newCode");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Bấm lần nữa để đổi mã";setTimeout(()=>{b.dataset.arm="";b.textContent="Đổi mã (điện thoại cũ phải quét lại)"},3000);return}
