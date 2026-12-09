@@ -109,7 +109,24 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
 </section>
 <main>
 <section class="box">
-  <h2>1. Chọn món prep / Pick item</h2>
+  <div class="qk">
+    <style>.qk{background:var(--yel);border:2px solid var(--ink);border-radius:14px;padding:12px;margin-bottom:14px}.qk h2{margin:0 0 8px}.qk .row{margin-top:8px}.qk .r3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}@media(max-width:480px){.qk .r3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}.qk label.f{color:var(--ink)}.qk .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}.qk .chk input{width:22px;min-height:22px}</style>
+    <h2>⚡ Nhập nhanh / Quick label</h2>
+    <label class="f">Tên món / Item<input id="qName" placeholder="vd: Tiramisu" autocomplete="off"></label>
+    <div class="r3">
+      <label class="f">Hạn dùng<input id="qN" type="number" min="1" inputmode="numeric" placeholder="3"></label>
+      <label class="f">Đơn vị<select id="qU"><option value="d">ngày / days</option><option value="h">giờ / hours</option></select></label>
+      <label class="f">Người làm / By<input id="qBy" maxlength="6" placeholder="vd: BT" autocapitalize="characters"></label>
+    </div>
+    <div class="row">
+      <label class="f">Bảo quản<select id="qS"><option>Fridge</option><option>Room temp</option><option>Freezer</option></select></label>
+      <label class="f">Số tem<input id="qC" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="qSave" checked> Lưu món này vào danh sách bên dưới</label>
+    <div class="btns"><button class="pri" id="qGo">🖨 In ngay</button></div>
+    <p class="note" id="qMsg" style="color:var(--ink)"></p>
+  </div>
+  <h2>1. Hoặc chọn món có sẵn / Pick item</h2>
   <input id="q" type="search" placeholder="Tìm / Search… (foam, boba, pate…)" autocomplete="off">
   <div class="tabs" id="tabs"></div>
   <div class="grid" id="grid"></div>
@@ -211,7 +228,8 @@ const DAYVN=["CN","T2","T3","T4","T5","T6","T7"];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("sgl_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("sgl_"+k,JSON.stringify(v))}catch(e){}}};
 let items=store.get("items",null)||DEF.map(a=>a.slice());
-let cat="All",sel=store.get("sel",0);
+let cat="All",sel=store.get("sel",0),quick=null;
+const cur=()=>quick||items[sel]||items[0];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const localISO=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());
@@ -243,7 +261,7 @@ function renderGrid(){
    .map(({it,i})=>`<button class="it ${i===sel?"on":""}" data-i="${i}"><b>${esc(it[0])}</b><small>${esc(it[1])} · ${esc(it[2])}${it[3]==="h"?"h":"d"}</small></button>`).join("")||'<p class="note">Không thấy món. Thêm ở mục bên dưới.</p>';
 }
 function labelHTML(){
-  const it=items[sel]||items[0];if(!it)return"";
+  const it=cur();if(!it)return"";
   const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0];
   const prep=$("pt").value?new Date($("pt").value):new Date();
   const u=useBy(it,prep);
@@ -257,7 +275,7 @@ function labelHTML(){
   </div>`;
 }
 function renderPreview(){
-  const it=items[sel];
+  const it=cur();
   $("stage").innerHTML=labelHTML();
   $("life").value=it?lifeTxt(it)+" · "+it[4]:"";
   const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0];
@@ -267,7 +285,7 @@ function renderPreview(){
 function all(){renderTabs();renderGrid();renderPreview()}
 
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.c;renderTabs();renderGrid()});
-$("grid").addEventListener("click",e=>{const b=e.target.closest(".it");if(!b)return;sel=+b.dataset.i;store.set("sel",sel);renderGrid();renderPreview();if(innerWidth<820)$("stage").scrollIntoView({behavior:"smooth",block:"center"})});
+$("grid").addEventListener("click",e=>{const b=e.target.closest(".it");if(!b)return;quick=null;sel=+b.dataset.i;store.set("sel",sel);renderGrid();renderPreview();if(innerWidth<820)$("stage").scrollIntoView({behavior:"smooth",block:"center"})});
 $("q").addEventListener("input",renderGrid);
 ["pt","qty","sz","by"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="sz")store.set("size2",$("sz").value);if(id==="by")store.set("by",$("by").value.trim().toUpperCase());renderPreview()}));
 $("now").addEventListener("click",()=>{$("pt").value=localISO(new Date());renderPreview()});
@@ -300,13 +318,13 @@ function renderHist(){
 function labelData(job){
   const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0];
   if(job){const prep=new Date(job.prep);return{it:job.it,s,prep,u:useBy(job.it,prep),by:String(job.by||"").toUpperCase().slice(0,6),qty:String(job.qty||"").slice(0,14)}}
-  const it=items[sel]||items[0];
+  const it=cur();
   const prep=$("pt").value?new Date($("pt").value):new Date();
   const u=useBy(it,prep);
   return{it,s,prep,u,by:$("by").value.trim().toUpperCase(),qty:$("qty").value.trim()};
 }
 function makeJob(){
-  const it=items[sel]||items[0],c=Math.max(1,Math.min(50,parseInt($("cp").value,10)||1));
+  const it=cur(),c=Math.max(1,Math.min(50,parseInt($("cp").value,10)||1));
   return{v:1,it:it.slice(0,6),prep:($("pt").value?new Date($("pt").value):new Date()).getTime(),by:$("by").value.trim().toUpperCase(),qty:$("qty").value.trim(),c,t:Date.now()};
 }
 function fit(ctx,txt,max,weight,size,min){
@@ -358,7 +376,7 @@ function bpHelp(e){st(e&&e.message==="noprinter"?"Browser Print chạy rồi nh�
 $("test").addEventListener("click",async()=>{st("Đang tìm máy in…");try{const d=await zebraDevice();st("✓ Thấy máy in: "+(d.name||"Zebra")+" ("+(d.connection||"")+")")}catch(e){bpHelp(e)}});
 $("print").addEventListener("click",async()=>{
   const c=Math.max(1,Math.min(50,parseInt($("cp").value,10)||1));
-  const log=()=>{const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);h.push({n:items[sel][0],c,by:$("by").value.trim().toUpperCase(),t:Date.now()});store.set("hist",h);renderHist()};
+  const log=()=>{const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);h.push({n:cur()[0],c,by:$("by").value.trim().toUpperCase(),t:Date.now()});store.set("hist",h);renderHist()};
   if($("via").value==="send"){const j=makeJob();if(await sendJob(j))log();return}
   if($("via").value==="usb"){if(!dev){st("Tablet chưa kết nối máy in USB: mở chế độ Trạm in và bấm Kết nối.");return}enqueue(makeJob());st("✓ Đang in "+c+" tem.");return}
   if($("via").value==="share"){
@@ -484,6 +502,21 @@ try{if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").ca
 window.addEventListener("hashchange",route);
 $("via").addEventListener("change",()=>{$("via").dataset.touched="1"});
 const _vStored=store.get("via2",null);if(!_vStored&&code)$("via").value="send";
+// ---- Nhập nhanh ----
+$("qBy").value=store.get("by","");
+$("qGo").addEventListener("click",()=>{
+  const name=$("qName").value.trim(),n=parseInt($("qN").value,10);
+  if(!name){$("qMsg").textContent="Gõ tên món trước.";$("qName").focus();return}
+  if(!(n>0)){$("qMsg").textContent="Gõ số ngày (hoặc giờ) hạn dùng.";$("qN").focus();return}
+  const by=$("qBy").value.trim().toUpperCase();
+  quick=[name,"",String(n),$("qU").value,$("qS").value,"Khác"];
+  if($("qSave").checked){const i=items.findIndex(x=>x[0].toLowerCase()===name.toLowerCase());if(i>=0)items[i]=quick.slice();else items.push(quick.slice());store.set("items",items);renderTabs();renderGrid()}
+  $("by").value=by;store.set("by",by);$("cp").value=String(Math.max(1,Math.min(50,parseInt($("qC").value,10)||1)));
+  $("pt").value=localISO(new Date());renderPreview();
+  const u=useBy(quick,new Date());$("qMsg").textContent="Hết hạn: "+DAYS[u.d.getDay()]+" "+fmt(u.d)+" "+(u.end?"cuối ngày":tm(u.d));
+  $("print").click();
+});
+$("qBy").addEventListener("input",()=>{$("by").value=$("qBy").value.toUpperCase();store.set("by",$("by").value)});
 renderPair();route();
 all();renderHist();
 }
