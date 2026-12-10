@@ -12,6 +12,10 @@ function doGet() {
 function doPost(e) {
   let d = {};
   try { d = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) {}
+  if (d.action === 'log' && d.item) {
+    logPrint_(d);
+    return out_({ ok: true });
+  }
   if (d.action === 'add' && d.item) {
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
@@ -62,6 +66,23 @@ function upsert_(it, by) {
     const today = Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd');
     sh.appendRow(row.concat([String(by || '').slice(0, 20), "'" + today]));
   }
+}
+
+// Nhật ký tem đã in (tablet Trạm In gửi lên sau mỗi lần in xong)
+function logPrint_(d) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('Nhật ký in');
+  if (!sh) { sh = ss.insertSheet('Nhật ký in'); sh.appendRow(['Thời gian in', 'Món', 'Người làm', 'Số tem', 'Hạn dùng', 'Tên tiếng Việt']); }
+  const it = d.item;
+  const c = Math.max(1, Math.min(50, Math.round(Number(d.c) || 1)));
+  sh.appendRow([
+    new Date(Number(d.t) || Date.now()),
+    String(it[0] || '').slice(0, 60),
+    String(d.by || '').trim().toUpperCase().slice(0, 20) || '(không tên)',
+    c,
+    String(d.useBy || '').slice(0, 40),
+    String(it[1] || '').slice(0, 60)
+  ]);
 }
 
 function out_(o) {
