@@ -538,6 +538,25 @@ async function pushItem(it){
 }
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
+// ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
+const APPV="2026-12-10a";
+async function checkUpdate(){
+  try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
+    const m=t.match(/const APPV="([^"]+)"/);
+    if(m&&m[1]!==APPV&&!q.length&&!busy)location.reload();
+  }catch(e){}
+}
+setInterval(checkUpdate,10*60e3);
+// Tem in trước khi có nhật ký (trước 4:36 PM 10/12/2026) chỉ nằm trong máy tablet: gửi bù 1 lần
+function backfill(){
+  if(!shared||!store.get("station",0)||store.get("backfill1",0))return;
+  const cut=Date.parse("2026-12-10T16:36:00-05:00");
+  const old=store.get("hist",[]).filter(x=>x.t<cut&&x.n);
+  let i=0;const next=()=>{if(i>=old.length){store.set("backfill1",1);return}
+    const x=old[i++];fetch(API,{method:"POST",body:JSON.stringify({action:"log",item:[x.n,""],by:x.by||"",c:x.c||1,t:x.t,useBy:""})}).then(()=>setTimeout(next,400)).catch(()=>{})};
+  next();
+}
+setTimeout(backfill,3000);
 // ---- Nhập nhanh ----
 $("qBy").value=store.get("by","");
 $("qGo").addEventListener("click",()=>{
