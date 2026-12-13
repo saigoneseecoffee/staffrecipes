@@ -133,6 +133,21 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
     <div class="btns"><button class="pri" id="qGo">🖨 In ngay</button></div>
     <p class="note" id="qMsg" style="color:var(--ink)"></p>
   </div>
+  <details class="cupbox" id="cupBox">
+    <style>.cupbox{border:2px solid var(--ink);border-radius:14px;padding:4px 12px 12px;margin-bottom:14px;background:#fff}.cupbox summary{font-family:Nunito,system-ui,sans-serif;font-weight:900;font-size:19px}.cupbox textarea{width:100%;min-height:70px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:16px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips button{min-height:34px;padding:2px 10px;font-size:14px}.chips button.on{background:var(--yel)}#cupPrev{margin-top:10px;background:var(--panel);border-radius:12px;padding:12px;display:flex;justify-content:center}#cupPrev canvas{width:100%;max-width:340px;height:auto;background:#fff;box-shadow:0 2px 10px #0003}</style>
+    <summary>🥤 Tem ly nước (tặng / sự kiện)</summary>
+    <label class="f" style="margin-top:8px">Tên nước / Drink<input id="cName" placeholder="vd: Salted Cream Coffee" autocomplete="off"></label>
+    <label class="f" style="margin-top:8px">Thành phần / Ingredients<textarea id="cIng" placeholder="vd: Vietnamese coffee, condensed milk, salted cream (heavy cream, milk, sea salt), ice"></textarea></label>
+    <label class="f" style="margin-top:8px">Có chứa (dị ứng) / Contains<input id="cAlg" placeholder="vd: Milk" autocomplete="off"></label>
+    <div class="chips" id="cChips"></div>
+    <div class="row">
+      <label class="f">Tặng / For (tuỳ chọn)<input id="cTo" placeholder="vd: City Hall" autocomplete="off"></label>
+      <label class="f">Số tem<input id="cC" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
+    </div>
+    <div id="cupPrev"></div>
+    <div class="btns"><button class="pri" id="cGo">🖨 In tem ly</button></div>
+    <p class="note" id="cMsg"></p>
+  </details>
   <h2>1. Hoặc chọn món có sẵn / Pick item</h2>
   <input id="q" type="search" placeholder="Tìm / Search… (foam, boba, pate…)" autocomplete="off">
   <div class="tabs" id="tabs"></div>
@@ -373,8 +388,31 @@ function drawZ(dm,job){
   }
   return{c,W,H};
 }
+function wrapLines(x,txt,maxW){const words=String(txt).split(/\s+/).filter(Boolean),out=[];let line="";for(const w of words){const t=line?line+" "+w:w;if(x.measureText(t).width<=maxW||!line)line=t;else{out.push(line);line=w}}if(line)out.push(line);return out}
+function drawCup(dm,j){
+  const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0],W=Math.round(s[2]*dm),H=Math.round(s[3]*dm);
+  const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";x.textBaseline="top";
+  const px=2*dm,py=1.5*dm,iw=W-2*px,F=(w,z)=>`${w} ${z}px Nunito, Arial, sans-serif`;
+  // dòng trên: SAIGONESEE ............ For City Hall
+  const bz=2.2*dm;x.font=F(900,bz);x.fillText("SAIGONESEE",px,py);
+  if(j.to){x.font=F(800,bz);const t=fit(x,"For "+j.to,iw*0.55,800,bz,1.6*dm).t;x.fillText(t,W-px-x.measureText(t).width,py)}
+  let y=py+bz*1.2;
+  const nf=fit(x,j.name,iw,900,4.2*dm,2.6*dm);x.font=F(900,nf.z);x.fillText(nf.t,px,y);y+=nf.z*1.08;
+  // dòng cuối: Contains ... · Made mm/dd
+  const fz=2.2*dm,made="Made "+fmt(new Date(j.prep));
+  const footY=H-py-fz;
+  x.font=F(900,fz);x.fillText(made,W-px-x.measureText(made).width,footY);
+  if(j.alg){const a=fit(x,"Contains: "+j.alg,iw-x.measureText(made).width-1.5*dm,900,fz,1.6*dm);x.font=F(900,a.z);x.fillText(a.t,px,footY)}
+  // thành phần: co chữ cho vừa khoảng giữa
+  if(j.ing){const top=y+.3*dm,bottom=footY-.5*dm;let z=2.4*dm,lines;
+    for(;;){x.font=F(700,z);lines=wrapLines(x,"Ingredients: "+j.ing,iw);if(lines.length*z*1.12<=bottom-top||z<=1.5*dm)break;z-=0.5}
+    const maxL=Math.max(1,Math.floor((bottom-top)/(z*1.12)));if(lines.length>maxL){lines=lines.slice(0,maxL);lines[maxL-1]=lines[maxL-1].replace(/\s*\S*$/,"")+"…"}
+    lines.forEach((l,i)=>x.fillText(l,px,top+i*z*1.12))}
+  return{c,W,H};
+}
 function toZPL(dm,copies,job){
-  const{c,W,H}=drawZ(dm,job),d=c.getContext("2d").getImageData(0,0,W,H).data,bpr=Math.ceil(W/8);
+  const{c,W,H}=(job&&job.kind==="cup")?drawCup(dm,job):drawZ(dm,job),d=c.getContext("2d").getImageData(0,0,W,H).data,bpr=Math.ceil(W/8);
   let hex="";
   for(let r=0;r<H;r++){for(let b=0;b<bpr;b++){let v=0;for(let k=0;k<8;k++){const xx=b*8+k;if(xx<W){const i=(r*W+xx)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<140)v|=128>>k}}hex+=(v<16?"0":"")+v.toString(16).toUpperCase()}}
   return`^XA^PW${W}^LL${H}^LH0,0^FO0,0^GFA,${bpr*H},${bpr*H},${bpr},${hex}^FS^PQ${copies}^XZ`;
@@ -469,7 +507,7 @@ async function pump(){
       catch(e){usbFail(e);break}}
   }finally{busy=false}
 }
-function enqueue(j){if(!j||!Array.isArray(j.it)||!j.it[0])return;j.c=Math.max(1,Math.min(50,+j.c||1));j.li=addJob(`${j.it[0]} ×${j.c}${j.by?" · "+j.by:""}`);q.push(j);if(!dev)j.li.lastChild.textContent="chờ máy in";pump()}
+function enqueue(j){if(!j)return;if(j.kind==="cup"){if(!j.name)return;j.it=[String(j.name).slice(0,60),"Tem ly"+(j.to?" · "+String(j.to).slice(0,40):""),"0","h","",""]}else if(!Array.isArray(j.it)||!j.it[0])return;j.c=Math.max(1,Math.min(50,+j.c||1));j.li=addJob(`${j.kind==="cup"?"🥤 ":""}${j.it[0]} ×${j.c}${j.by?" · "+j.by:""}`);q.push(j);if(!dev)j.li.lastChild.textContent="chờ máy in";pump()}
 // relay listener
 let es=null,lastId=store.get("lastId",""),seen=new Set(store.get("seen",[]));
 function listen(){
@@ -529,7 +567,8 @@ function takeList(j){if(j&&Array.isArray(j.items)&&j.items.length){const name=(i
 async function pullList(){if(!shared)return;try{const r=await fetch(API);takeList(await r.json())}catch(e){}}
 function logPrint(j){
   if(!shared)return;
-  const u=useBy(j.it,new Date(j.prep));
+  const u=j.kind==="cup"?null:useBy(j.it,new Date(j.prep));
+  if(j.kind==="cup"){fetch(API,{method:"POST",body:JSON.stringify({action:"log",item:j.it.slice(0,2),by:j.by||"",c:j.c,t:Date.now(),useBy:"Tem ly tặng"})}).catch(()=>{});return}
   fetch(API,{method:"POST",body:JSON.stringify({action:"log",item:j.it.slice(0,2),by:j.by||"",c:j.c,t:Date.now(),useBy:DAYS[u.d.getDay()]+" "+fmt(u.d)+" "+tm(u.d)})}).catch(()=>{});
 }
 async function pushItem(it){
@@ -539,7 +578,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-10a";
+const APPV="2026-12-12a";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
@@ -557,6 +596,24 @@ function backfill(){
   next();
 }
 setTimeout(backfill,3000);
+// ---- Tem ly nước ----
+const ALG=["Milk","Soy","Tree nuts","Peanuts","Coconut","Egg","Wheat","Sesame"];
+const cupState=store.get("cup",{});["cName","cIng","cAlg","cTo"].forEach(id=>{if(cupState[id])$(id).value=cupState[id]});
+function cupJob(){return{v:1,kind:"cup",name:$("cName").value.trim(),ing:$("cIng").value.trim().replace(/\s+/g," "),alg:$("cAlg").value.trim(),to:$("cTo").value.trim(),by:$("by").value.trim().toUpperCase(),c:Math.max(1,Math.min(50,parseInt($("cC").value,10)||1)),prep:Date.now(),t:Date.now()}}
+function renderChips(){const cur=$("cAlg").value.split(/\s*,\s*/).filter(Boolean);$("cChips").innerHTML=ALG.map(a=>`<button type="button" class="${cur.includes(a)?"on":""}" data-a="${a}">${a}</button>`).join("")}
+function cupPreview(){const j=cupJob();if(!j.name){$("cupPrev").innerHTML='<p class="note">Gõ tên nước để xem tem.</p>';return}
+  const{c}=drawCup(8,j);$("cupPrev").innerHTML="";$("cupPrev").appendChild(c)}
+["cName","cIng","cAlg","cTo"].forEach(id=>$(id).addEventListener("input",()=>{const o={};["cName","cIng","cAlg","cTo"].forEach(k=>o[k]=$(k).value);store.set("cup",o);if(id==="cAlg")renderChips();cupPreview()}));
+$("cChips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;let cur=$("cAlg").value.split(/\s*,\s*/).filter(Boolean);const a=b.dataset.a;cur=cur.includes(a)?cur.filter(x=>x!==a):cur.concat(a);$("cAlg").value=cur.join(", ");$("cAlg").dispatchEvent(new Event("input"))});
+$("cupBox").addEventListener("toggle",()=>{if($("cupBox").open){try{document.fonts.load("900 20px Nunito").then(cupPreview)}catch(e){cupPreview()}}});
+$("cGo").addEventListener("click",async()=>{
+  const j=cupJob();if(!j.name){$("cMsg").textContent="Gõ tên nước trước.";$("cName").focus();return}
+  const v=$("via").value;
+  if(v==="send"){$("cMsg").textContent="Đang gửi…";if(await sendJob(j))$("cMsg").textContent="✓ Đã gửi "+j.c+" tem ly tới máy in tiệm.";else $("cMsg").textContent=$("st").textContent;return}
+  if(v==="usb"){if(!dev){$("cMsg").textContent="Tablet chưa kết nối máy in USB.";return}enqueue(j);$("cMsg").textContent="✓ Đang in "+j.c+" tem ly.";return}
+  $("cMsg").textContent="Tem ly chỉ in qua máy in tiệm: nối điện thoại với trạm in (ô vàng phía trên).";
+});
+renderChips();
 // ---- Nhập nhanh ----
 $("qBy").value=store.get("by","");
 $("qGo").addEventListener("click",()=>{
