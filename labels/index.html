@@ -97,6 +97,10 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
     <div class="lamp" id="lUsb"><i></i><span>Máy in: chưa kết nối</span></div>
     <div class="lamp" id="lNet"><i></i><span>Nhận tem: đang kết nối…</span></div>
     <div class="lamp" id="lWake"><i></i><span>Giữ màn hình sáng</span></div>
+    <div class="row">
+      <label class="f" style="color:#cfc8b8">Trạm này là<select id="stName"><option value="Quầy">Quầy (pha chế)</option><option value="Bếp">Bếp</option></select></label>
+      <label class="f" style="color:#cfc8b8">Loại máy in<select id="pType"><option value="zpl">Zebra (ZD411)</option><option value="tspl">MUNBYN / TSPL (RW403B)</option></select></label>
+    </div>
     <div class="btns"><button id="uCon">🔌 Kết nối máy in (USB)</button><button id="uTest" class="sm">In thử 1 tem</button></div>
     <p class="note">Để tablet mở trang này ở Chrome, màn hình sáng. Tem gửi từ điện thoại sẽ tự in.</p>
     <ul id="jobs"></ul>
@@ -106,6 +110,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
     <p class="note">Nhân viên quét mã này bằng camera điện thoại 1 lần. Sau đó bấm "In tem" trên điện thoại là tem ra ở đây.</p>
     <div id="qr"></div>
     <p class="note">Mã trạm: <b id="code" style="color:#fff;font-size:18px"></b><br>Hoặc mở link: <span id="jl" style="color:#fff;overflow-wrap:anywhere"></span></p>
+    <div class="row" style="margin-top:8px"><input id="useCode" placeholder="Dùng chung mã của trạm khác" autocapitalize="none" autocomplete="off"><button id="useCodeGo" class="sm">Dùng mã này</button></div>
     <div class="btns"><button id="newCode" class="sm">Đổi mã (điện thoại cũ phải quét lại)</button><button id="exitSt" class="sm">Tắt chế độ trạm trên máy này</button></div>
   </div>
 </div>
@@ -188,6 +193,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
   </div>
   <div class="row">
     <label class="f">Máy in / Printer<select id="dpi"><option value="8">Zebra ZD411 · 203 dpi</option><option value="12">Zebra ZD411 · 300 dpi</option></select></label>
+    <label class="f" id="destWrap">In ra máy / Printer<select id="dest"><option value="Quầy">Quầy (pha chế)</option><option value="Bếp">Bếp</option></select></label>
     <label class="f">Cách in / Print via<select id="via"><option value="send">📲 Gửi tới máy in tiệm (trạm in)</option><option value="usb">Tablet nối USB · in thẳng</option><option value="dlg">Tablet Android / hộp in Chrome</option><option value="share">Gửi ảnh tem sang app Zebra</option><option value="bp">Máy tính · Zebra Browser Print</option></select></label>
   </div>
   <div class="row">
@@ -492,9 +498,10 @@ $("pairGo").addEventListener("click",()=>{const c=$("pairCode").value.trim().toL
   if(c.length<8){$("pairTxt").textContent="Mã trạm phải có 10 ký tự, xem dưới mã QR trên tablet.";return}
   code=c;store.set("code",code);$("via").value="send";store.set("via2","send");delete $("pairBox").dataset.edit;renderPair()});
 async function sendJob(job){
+  job.dest=$("dest").value||"Quầy";
   if(!code){st("Điện thoại chưa nối trạm in: quét mã QR trên tablet trước.");return false}
   st("Đang gửi tới máy in tiệm…");
-  try{const r=await fetch(RELAY+topic(),{method:"POST",body:JSON.stringify(job)});if(!r.ok)throw new Error(r.status);st("✓ Đã gửi "+job.c+" tem. Tablet ở tiệm sẽ in trong vài giây.");return true}
+  try{const r=await fetch(RELAY+topic(),{method:"POST",body:JSON.stringify(job)});if(!r.ok)throw new Error(r.status);st("✓ Đã gửi "+job.c+" tem tới máy in "+job.dest+". Sẽ in trong vài giây.");return true}
   catch(e){st("Gửi không được, kiểm tra mạng rồi bấm lại.");return false}
 }
 // USB
@@ -503,18 +510,29 @@ const lamp=(id,ok,txt)=>{const l=$(id);l.className="lamp "+(ok===true?"ok":ok===
 async function usbOpen(d){
   if(!d.opened)await d.open();
   if(!d.configuration)await d.selectConfiguration(1);
-  for(const itf of d.configuration.interfaces)for(const alt of itf.alternates){const ep=alt.endpoints.find(e=>e.direction==="out"&&e.type==="bulk");if(ep){try{await d.claimInterface(itf.interfaceNumber)}catch(e){if(!itf.claimed)throw e}dev=d;epOut=ep.endpointNumber;lamp("lUsb",true,"Máy in: "+(d.productName||"Zebra")+" đã kết nối");pump();return}}
+  for(const itf of d.configuration.interfaces)for(const alt of itf.alternates){const ep=alt.endpoints.find(e=>e.direction==="out"&&e.type==="bulk");if(ep){try{await d.claimInterface(itf.interfaceNumber)}catch(e){if(!itf.claimed)throw e}dev=d;epOut=ep.endpointNumber;store.set("usbDev",[d.vendorId,d.productId]);lamp("lUsb",true,"Máy in "+$("stName").value+": "+(d.productName||"máy in")+" đã kết nối");pump();return}}
   throw new Error("noep");
 }
-async function usbAuto(){try{const ds=await navigator.usb.getDevices();const d=ds.find(x=>x.vendorId===0x0a5f)||ds[0];if(d)await usbOpen(d)}catch(e){usbFail(e)}}
+async function usbAuto(){try{const ds=await navigator.usb.getDevices();const sv=store.get("usbDev",null);const d=(sv&&ds.find(x=>x.vendorId===sv[0]&&x.productId===sv[1]))||ds.find(x=>x.vendorId===0x0a5f)||ds[0];if(d)await usbOpen(d)}catch(e){usbFail(e)}}
 function usbFail(e){dev=null;lamp("lUsb",false,/claim|busy|Unable/i.test(String(e&&e.message))?"Máy in đang bị nơi khác giữ: đóng tab Chrome đang mở trang tem (hoặc Force stop Print Station) rồi bấm Kết nối":"Máy in: chưa kết nối, bấm nút Kết nối")}
-async function usbWrite(z){const b=new TextEncoder().encode(z);for(let i=0;i<b.length;i+=16384)await dev.transferOut(epOut,b.slice(i,i+16384))}
+function toTSPL(copies,job){
+  const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0];
+  const{c,W,H}=(job&&job.kind==="cup")?drawCup(8,job):drawZ(8,job),d=c.getContext("2d").getImageData(0,0,W,H).data,bpr=Math.ceil(W/8);
+  const bmp=new Uint8Array(bpr*H).fill(255); // TSPL: bit 0 = chấm đen
+  for(let r=0;r<H;r++)for(let xx=0;xx<W;xx++){const i=(r*W+xx)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<140)bmp[r*bpr+(xx>>3)]&=~(128>>(xx&7))}
+  const off=+store.get("tsplOff",0)||0;
+  const head=`SIZE ${s[2]} mm,${s[3]} mm\r\nGAP 3 mm,0 mm\r\nDIRECTION 1\r\nREFERENCE ${Math.round(off*8)},0\r\nDENSITY 10\r\nSPEED 4\r\nCLS\r\nBITMAP 0,0,${bpr},${H},0,`;
+  const tail=`\r\nPRINT 1,${copies}\r\n`,te=new TextEncoder(),h=te.encode(head),t=te.encode(tail);
+  const out=new Uint8Array(h.length+bmp.length+t.length);out.set(h,0);out.set(bmp,h.length);out.set(t,h.length+bmp.length);return out;
+}
+function printerData(j){return $("pType").value==="tspl"?toTSPL(j.c,j):toZPL(+$("dpi").value,j.c,j)}
+async function usbWrite(z){const b=typeof z==="string"?new TextEncoder().encode(z):z;for(let i=0;i<b.length;i+=16384)await dev.transferOut(epOut,b.slice(i,i+16384))}
 function addJob(txt,ok){const li=document.createElement("li");li.innerHTML=`<span>${esc(txt)}</span><span>${ok===true?"✓":ok===false?"✗":"…"} ${tm(new Date())}</span>`;$("jobs").prepend(li);while($("jobs").children.length>40)$("jobs").lastChild.remove();return li}
 async function pump(){
   if(busy||!dev)return;busy=true;
   try{try{await document.fonts.load("900 20px Nunito")}catch(e){}
     while(q.length&&dev){const j=q[0];
-      try{await usbWrite(toZPL(+$("dpi").value,j.c,j));q.shift();j.li.lastChild.textContent="✓ "+tm(new Date());logPrint(j);
+      try{await usbWrite(printerData(j));q.shift();j.li.lastChild.textContent="✓ "+tm(new Date());logPrint(j);
         const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);h.push({n:j.it[0],c:j.c,by:j.by,t:Date.now()});store.set("hist",h);renderHist()}
       catch(e){usbFail(e);break}}
   }finally{busy=false}
@@ -530,6 +548,7 @@ function listen(){
     if(m.event!=="message"||seen.has(m.id))return;
     seen.add(m.id);lastId=m.id;store.set("lastId",lastId);store.set("seen",[...seen].slice(-200));
     let j;try{j=JSON.parse(m.message)}catch(x){return}
+    if(!store.get("station",0)||(j.dest||"Quầy")!==$("stName").value)return;
     if(Date.now()-(+j.t||0)>30*60e3){addJob((j.it&&j.it[0]||"Tem")+" (gửi quá 30 phút, bỏ qua)",false);return}
     enqueue(j)};
   es.onerror=()=>{lamp("lNet",false,"Nhận tem: mất mạng, đang thử lại…");es.close();setTimeout(listen,4000)};
@@ -556,7 +575,7 @@ document.addEventListener("visibilitychange",()=>{if(!stationOn)return;
   if(document.visibilityState==="visible"){wake();if(!es||es.readyState===2)listen();if(!dev&&"usb" in navigator)usbAuto()}
   else usbRelease()});
 window.addEventListener("pagehide",()=>{if(dev){try{dev.close()}catch(e){}}});
-$("uCon").addEventListener("click",async()=>{try{const d=await navigator.usb.requestDevice({filters:[{vendorId:0x0a5f}]});await usbOpen(d)}catch(e){if(e&&e.name!=="NotFoundError")usbFail(e)}});
+$("uCon").addEventListener("click",async()=>{try{const d=await navigator.usb.requestDevice({filters:$("pType").value==="tspl"?[]:[{vendorId:0x0a5f}]});await usbOpen(d)}catch(e){if(e&&e.name!=="NotFoundError")usbFail(e)}});
 $("uTest").addEventListener("click",()=>enqueue(makeJob()));
 $("newCode").addEventListener("click",()=>{const b=$("newCode");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Bấm lần nữa để đổi mã";setTimeout(()=>{b.dataset.arm="";b.textContent="Đổi mã (điện thoại cũ phải quét lại)"},3000);return}
   code=rid();store.set("code",code);lastId="";store.set("lastId","");b.dataset.arm="";b.textContent="Đổi mã (điện thoại cũ phải quét lại)";$("qr").innerHTML="";drawQR();listen();renderPair()});
@@ -590,7 +609,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15a";
+const APPV="2026-12-15b";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
@@ -608,6 +627,14 @@ function backfill(){
   next();
 }
 setTimeout(backfill,3000);
+// ---- Nhiều trạm: Quầy / Bếp, Zebra / MUNBYN ----
+$("stName").value=store.get("stName","Quầy");$("pType").value=store.get("pType","zpl");$("dest").value=store.get("dest","Quầy");
+$("stName").addEventListener("change",()=>{store.set("stName",$("stName").value);if(dev)lamp("lUsb",true,"Máy in "+$("stName").value+": "+(dev.productName||"máy in")+" đã kết nối")});
+$("pType").addEventListener("change",()=>{store.set("pType",$("pType").value);if($("pType").value==="tspl"&&$("sz").value==="shop"){$("sz").value="z21";store.set("size2","z21");renderPreview()}});
+$("dest").addEventListener("change",()=>store.set("dest",$("dest").value));
+$("destWrap").hidden=!!store.get("station",0);
+$("useCodeGo").addEventListener("click",()=>{const c=$("useCode").value.trim().toLowerCase().replace(/[^a-z0-9]/g,"");if(c.length<8){$("useCode").value="";$("useCode").placeholder="Mã phải 10 ký tự";return}
+  code=c;store.set("code",code);lastId="";store.set("lastId","");$("useCode").value="";$("qr").innerHTML="";drawQR();listen();renderPair()});
 // ---- Tem ly nước ----
 const ALG=["Milk","Soy","Tree nuts","Peanuts","Coconut","Egg","Wheat","Sesame"];
 const cupState=store.get("cup",{});["cName","cIng","cAlg","cTo"].forEach(id=>{if(cupState[id])$(id).value=cupState[id]});
