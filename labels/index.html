@@ -103,7 +103,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
     </div>
     <div class="row"><label class="f" style="color:#cfc8b8">Kết nối<select id="conn"><option value="usb">Dây USB</option><option value="bt">Bluetooth</option></select></label><div></div></div>
     <div id="updBar" hidden style="margin-top:8px"><button id="updGo" class="sm">Có bản mới · bấm để tải lại</button></div>
-    <div class="btns"><button id="uCon">🔌 Kết nối máy in</button><button id="uTest" class="sm">In thử 1 tem</button><button id="uTxt" class="sm">In thử chữ</button><button id="btNext" class="sm" hidden>Thử cổng BT khác</button></div><div id="btDiag" hidden style="color:#cfc8b8;font-size:13px;margin-top:6px"></div><label class="f" id="btSpdL" hidden style="color:#cfc8b8">Tốc độ Bluetooth<select id="btSpd"><option value="20">1 · Chậm, chắc ăn</option><option value="100">2 · Vừa</option><option value="180">3 · Nhanh</option><option value="500">4 · Rất nhanh</option></select></label>
+    <div class="btns"><button id="uCon">🔌 Kết nối máy in</button><button id="uTest" class="sm">In thử 1 tem</button><button id="uTxt" class="sm">In thử chữ</button><button id="btNext" class="sm" hidden>Thử cổng BT khác</button></div><div id="btDiag" hidden style="color:#cfc8b8;font-size:13px;margin-top:6px"></div><label id="mbRotL" hidden style="color:#cfc8b8;display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="mbRot" style="width:22px;min-height:22px"> Xoay tem 180° (máy MUNBYN)</label><label class="f" id="btSpdL" hidden style="color:#cfc8b8">Tốc độ Bluetooth<select id="btSpd"><option value="20">1 · Chậm, chắc ăn</option><option value="100">2 · Vừa</option><option value="180">3 · Nhanh</option><option value="500">4 · Rất nhanh</option></select></label>
     <p class="note">Để tablet mở trang này ở Chrome, màn hình sáng. Tem gửi từ điện thoại sẽ tự in.</p>
     <ul id="jobs"></ul>
   </div>
@@ -658,7 +658,7 @@ async function mbSetup(d,sv){
   MB.per=info&&info.ble==="1.0.8"?148:(+store.get("mbPer",400)||400);
   bt.ch=MB.dat;bt.chars=[MB.dat];bt.idx=0;btTry=0;dev={bt:true,productName:d.name||"RW403B"};store.set("btName",d.name||"");
   lamp("lUsb",true,"Máy in "+$("stName").value+": "+(d.name||"RW403B")+" đã nối Bluetooth"+(info&&info.ps?" · ⚠ "+mbStatusText(info.ps):""));
-  $("btDiag").hidden=false;$("btSpdL").hidden=true;$("btNext").hidden=true;
+  $("btDiag").hidden=false;$("btSpdL").hidden=true;$("btNext").hidden=true;$("mbRotL").hidden=false;$("mbRot").checked=store.get("mbRot",true);
   $("btDiag").textContent="Giao thức MUNBYN"+(info?" · FW "+(info.fw||"?")+" · BLE "+(info.ble||"?"):" · chưa đọc được thông tin máy")+" · gói "+MB.per;
   pump();
 }
@@ -666,7 +666,8 @@ function mbBitmap(job){
   const{c,W,H}=(job&&job.kind==="cup")?drawCup(8,job):drawZ(8,job),d=c.getContext("2d").getImageData(0,0,W,H).data;
   const off=Math.max(0,Math.round(+store.get("tsplOff",0)||0)),bpr=Math.ceil(W/8)+off;
   const bmp=new Uint8Array(bpr*H); // 1 = chấm đen, MSB = chấm bên trái
-  for(let r=0;r<H;r++)for(let x=0;x<W;x++){const i=(r*W+x)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<140)bmp[r*bpr+off+(x>>3)]|=128>>(x&7)}
+  const rot=store.get("mbRot",true);
+  for(let r=0;r<H;r++)for(let x=0;x<W;x++){const i=rot?((H-1-r)*W+(W-1-x))*4:(r*W+x)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<140)bmp[r*bpr+off+(x>>3)]|=128>>(x&7)}
   return{bmp,bpr,H};
 }
 async function mbPrint(job){
@@ -700,6 +701,7 @@ $("uTxt").addEventListener("click",async()=>{if(!dev){lamp("lUsb",false,"Chưa k
   const z=t==="tspl"?"SIZE 51 mm,25 mm\r\nGAP 3 mm,0 mm\r\nCLS\r\nTEXT 20,40,\"3\",0,1,1,\"SAIGONESEE TEST\"\r\nPRINT 1,1\r\n":t==="escpos"?"\x1b@SAIGONESEE TEST\n\n\n\n":"^XA^FO30,40^A0N,40,40^FDSAIGONESEE TEST^FS^XZ";
   try{await usbWrite(z);lamp("lUsb",true,"Đã gửi lệnh in chữ thử")}catch(e){lamp("lUsb",false,"Gửi không được: "+(e.message||e))}});
 $("btSpd").addEventListener("change",()=>{bt.chunk=+$("btSpd").value;store.set("btSpd",bt.chunk)});
+$("mbRot").addEventListener("change",()=>store.set("mbRot",$("mbRot").checked));
 $("btNext").addEventListener("click",()=>{if(!bt.chars.length)return;bt.idx=(bt.idx+1)%bt.chars.length;bt.ch=bt.chars[bt.idx];btShow()});
 $("newCode").addEventListener("click",()=>{const b=$("newCode");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Bấm lần nữa để đổi mã";setTimeout(()=>{b.dataset.arm="";b.textContent="Đổi mã (điện thoại cũ phải quét lại)"},3000);return}
   code=rid();store.set("code",code);lastId="";store.set("lastId","");b.dataset.arm="";b.textContent="Đổi mã (điện thoại cũ phải quét lại)";$("qr").innerHTML="";drawQR();listen();renderPair()});
@@ -733,7 +735,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15h";
+const APPV="2026-12-15i";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
