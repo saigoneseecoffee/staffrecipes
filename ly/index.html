@@ -122,7 +122,8 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
   <div class="seg" id="paper"><button type="button" data-v="576">80 mm</button><button type="button" data-v="384">58 mm</button></div>
   <label class="l">Cắt giấy</label>
   <div class="seg" id="cutm"><button type="button" data-v="full_cut_feed">Cắt đứt hẳn</button><button type="button" data-v="feed">Cắt dính 1 chút</button><button type="button" data-v="esc">Lệnh ESC/POS</button></div>
-  <small class="h">Máy mặc định chỉ cắt gần đứt (còn dính 1 điểm để xé). Nếu máy không cắt, thử "Lệnh ESC/POS".</small>
+  <label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:15px"><input type="checkbox" id="tear" style="width:22px;height:22px"> In đường ✂ để xé tay giữa các tem</label>
+  <small class="h">App Epson TM Print Assistant không cắt giấy được, nên bật đường xé tay. Máy mặc định chỉ cắt gần đứt (còn dính 1 điểm để xé). Nếu máy không cắt, thử "Lệnh ESC/POS".</small>
   <label class="l">Danh sách món (mỗi dòng 1 món)</label>
   <textarea id="drinkList" rows="6" style="font-size:16px"></textarea>
   <div class="acts">
@@ -145,7 +146,7 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
 </div></dialog>
 
 <script>
-const APPV="2026-12-14h";
+const APPV="2026-12-14i";
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem("sgly_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sgly_"+k,JSON.stringify(v))}catch(e){}}};
 const PRESETS={
@@ -234,6 +235,10 @@ function render(o,j,idx,total,W){
   // ghi chú: ô viền đậm
   if(j.note){y+=Math.round(6*sc);c.font=`700 ${Math.round(32*sc)}px ${FONT}`;const ls=wrap(c,"★ "+j.note,inner-24*sc),h=ls.length*40*sc+16*sc;c.lineWidth=4;c.strokeRect(pad+2,y,inner-4,h);let yy=y+8*sc;for(const l of ls){c.fillText(l,pad+12*sc,yy);yy+=40*sc}y+=h}
   y+=Math.round(14*sc);
+  if(o._tear){// đường xé tay ở cuối tem
+    y+=Math.round(26*sc);c.font=`700 ${Math.round(26*sc)}px ${FONT}`;c.fillText("✂",pad,y-Math.round(14*sc));
+    const x0=pad+Math.round(34*sc);for(let x=x0;x<W-pad;x+=Math.round(18*sc))c.fillRect(x,y-2,Math.round(10*sc),4);
+    y+=Math.round(10*sc)}
   const out=document.createElement("canvas");out.width=W;out.height=Math.ceil(y);out.getContext("2d").drawImage(cv,0,0);
   return out;
 }
@@ -245,10 +250,10 @@ function toMono(cv){const W=cv.width,H=cv.height,d=cv.getContext("2d").getImageD
 function draw(){const o=orderNow(),it=itemNow()||cart[cart.length-1]||{drink:""},n=Math.max(1,totalOf(o)),idx=itemNow()?n-itemNow().qty+1:n;updBtn();const cv=render(o,it,idx,n,cfg.width);toMono(cv);const p=$("cv");p.width=cv.width;p.height=cv.height;p.getContext("2d").drawImage(cv,0,0)}
 
 /* ---------- gửi lệnh in (Epson ePOS-Print XML) ---------- */
-function eposXML(o){let x='<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">';const total=totalOf(o);let k=0;
+function eposXML(o){let x='<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">';const total=totalOf(o);let k=0;o=Object.assign({},o,{_tear:cfg.tear!==false});
   for(const j of o.items)for(let i=1;i<=(j.qty||1);i++){k++;const m=toMono(render(o,j,k,total,cfg.width));x+=`<image width="${m.W}" height="${m.H}" color="color_1" mode="mono">${m.b64}</image>${cutXML()}`}
   return x+"</epos-print>"}
-function cutXML(){const c=cfg.cut||"full_cut_feed";return c==="esc"?'<command>1D564103</command>':'<feed line="1"/><cut type="'+c+'"/>'}
+function cutXML(){const c=cfg.cut||"full_cut_feed";return '<feed line="3"/>'+(c==="esc"?'<command>1D564103</command>':'<cut type="'+c+'"/>')}
 async function sendDirect(xml){
   if(!cfg.ip)throw new Error("Chưa nhập IP máy in (bấm ⚙︎ Máy in)");
   const proto=cfg.mode==="http"?"http":"https";
@@ -287,13 +292,13 @@ $("hist").addEventListener("click",e=>{const b=e.target.closest("button[data-i]"
 function segSet(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(v))))}
 const HELP={https:"Máy in có Wi-Fi: điện thoại gửi thẳng tới máy in. Cần chấp nhận chứng chỉ máy in 1 lần (nút Mở trang máy in).",http:"Chỉ dùng nếu Wi-Fi HTTPS không chạy. Nhiều trình duyệt chặn cách này.",app:"Máy in Bluetooth: tem gửi qua app Epson TM Print Assistant, app in qua Bluetooth."};
 function modeUI(){const w=cfg.mode!=="app";$("modeHelp").textContent=HELP[cfg.mode];$("wifiBox").style.display=w?"":"none";$("cert").style.display=w?"":"none";$("wifiSteps").style.display=w?"":"none";$("btSteps").style.display=w?"none":""}
-function openSet(){$("ip").value=cfg.ip;segSet("preset",cfg.preset);$("nextOrd").value=LS.get("nextOrd",1);$("ordBox").style.display=P().autoOrder?"":"none";segSet("mode",cfg.mode);segSet("paper",cfg.width);segSet("cutm",cfg.cut||"full_cut_feed");modeUI();$("drinkList").value=drinks.join("\n");$("ver").textContent="Phiên bản "+APPV;$("dlg").showModal()}
+function openSet(){$("ip").value=cfg.ip;segSet("preset",cfg.preset);$("nextOrd").value=LS.get("nextOrd",1);$("ordBox").style.display=P().autoOrder?"":"none";segSet("mode",cfg.mode);segSet("paper",cfg.width);segSet("cutm",cfg.cut||"full_cut_feed");$("tear").checked=cfg.tear!==false;modeUI();$("drinkList").value=drinks.join("\n");$("ver").textContent="Phiên bản "+APPV;$("dlg").showModal()}
 $("setBtn").onclick=openSet;
 $("mode").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.mode=b.dataset.v;segSet("mode",cfg.mode);modeUI()};
 $("preset").onclick=e=>{const b=e.target.closest("button");if(!b)return;readSet();cfg.preset=b.dataset.v;segSet("preset",cfg.preset);LS.set("cfg",cfg);applyPreset();$("drinkList").value=drinks.join("\n");$("ordBox").style.display=P().autoOrder?"":"none";draw()};
 $("cutm").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.cut=b.dataset.v;segSet("cutm",cfg.cut)};
 $("paper").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.width=+b.dataset.v;segSet("paper",cfg.width)};
-function readSet(){cfg.ip=$("ip").value.trim().replace(/^https?:\/\//,"").replace(/\/.*$/,"");LS.set("cfg",cfg);const dl=$("drinkList").value.split("\n").map(s=>s.trim()).filter(Boolean);drinks=dl.length?dl:P().drinks;LS.set("drinks_"+cfg.preset,drinks);const no=parseInt($("nextOrd").value,10);if(no>0){LS.set("nextOrd",no);if(P().autoOrder)$("order").value=no}}
+function readSet(){cfg.tear=$("tear").checked;cfg.ip=$("ip").value.trim().replace(/^https?:\/\//,"").replace(/\/.*$/,"");LS.set("cfg",cfg);const dl=$("drinkList").value.split("\n").map(s=>s.trim()).filter(Boolean);drinks=dl.length?dl:P().drinks;LS.set("drinks_"+cfg.preset,drinks);const no=parseInt($("nextOrd").value,10);if(no>0){LS.set("nextOrd",no);if(P().autoOrder)$("order").value=no}}
 $("save").onclick=()=>{readSet();$("dlg").close();renderDrinks();draw();msg(cfg.ip||cfg.mode==="app"?"Đã lưu cài đặt máy in":"Nhớ nhập IP máy in","")};
 $("cert").onclick=()=>{readSet();if(!cfg.ip){alert("Nhập IP máy in trước");return}window.open("https://"+cfg.ip+"/","_blank")};
 $("test").onclick=()=>{readSet();doPrint({name:"In thử",order:"1",items:[{drink:"Salted Cream Coffee",milk:"Oat milk",ice:"Ít đá",note:"Máy in chạy ngon",qty:1}]},true)};
