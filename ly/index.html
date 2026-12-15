@@ -131,7 +131,7 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
 </div></dialog>
 
 <script>
-const APPV="2026-12-14b";
+const APPV="2026-12-14c";
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem("sgly_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sgly_"+k,JSON.stringify(v))}catch(e){}}};
 const DEFAULT_DRINKS=["Salted Cream Coffee","Coconut Coffee","Vietnamese Coffee","Cà Phê Đen","Cà Phê Trứng","Tiramisu Latte","Matcha Latte","Coconut Matcha Cloud","Jasmine Milk Tea","Milk Tea Boba","Strawberry Lemonade","Biscoff Latte"];
@@ -220,8 +220,8 @@ async function sendDirect(xml){
   if(!ok){const code=(txt.match(/code="([^"]*)"/)||[])[1]||("HTTP "+r.status);throw new Error(errText(code))}
 }
 function errText(c){return({EPTR_COVER_OPEN:"Nắp máy in đang mở",EPTR_REC_EMPTY:"Hết giấy",EX_TIMEOUT:"Máy in không trả lời kịp",DeviceNotFound:"Không thấy máy in (devid local_printer)",EPTR_AUTOCUTTER:"Lỗi dao cắt",SchemaError:"Lệnh in sai định dạng",PrintSystemError:"Máy in lỗi"}[c]||("Máy in báo lỗi: "+c))}
-function sendApp(xml){const back=location.href.split("#")[0];
-  const u="tmprintassistant://tmprintassistant.epson.com/print?ver=1&data-type=eposprintxml&reselect=yes&success="+encodeURIComponent(back+"#ok")+"&data="+encodeURIComponent(xml);
+function sendApp(xml){const back=location.origin+location.pathname.replace(/[^/]*$/,"")+"ok/";
+  const u="tmprintassistant://tmprintassistant.epson.com/print?ver=1&data-type=eposprintxml&reselect=yes&success="+encodeURIComponent(back)+"&data="+encodeURIComponent(xml);
   location.href=u}
 async function doPrint(j,isTest){
   if(!isTest&&!j.name&&!j.drink){msg("Nhập tên khách hoặc chọn món trước","err");return}
@@ -254,7 +254,7 @@ $("cert").onclick=()=>{readSet();if(!cfg.ip){alert("Nhập IP máy in trước")
 $("test").onclick=()=>{readSet();doPrint({name:"In thử",drink:"Salted Cream Coffee",temp:"Đá",size:"M",milk:"Oat",sugar:"50%",ice:"Ít đá",note:"Máy in chạy ngon",order:"1",qty:1},true)};
 
 function msg(t,k){const m=$("msg");m.textContent=t;m.className=k||""}
-if(location.hash==="#ok"){msg("Đã gửi tem sang app Epson ✓","ok");history.replaceState(null,"",location.pathname+location.search)}
+try{const t=+localStorage.getItem("sgly_printedOk")||0;if(Date.now()-t<60000){msg("Đã in xong ✓","ok")}localStorage.removeItem("sgly_printedOk")}catch(e){}
 renderDrinks();renderGroups();renderHist();
 (document.fonts?document.fonts.ready:Promise.resolve()).then(draw);draw();
 LS.set("cfg",cfg);if(!LS.get("seenSetup",false)){LS.set("seenSetup",true);setTimeout(openSet,400)}
