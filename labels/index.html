@@ -541,7 +541,7 @@ async function pump(){
   if(busy||!dev)return;busy=true;
   try{try{await document.fonts.load("900 20px Nunito")}catch(e){}
     while(q.length&&dev){const j=q[0];
-      try{await usbWrite(printerData(j));q.shift();j.li.lastChild.textContent="✓ "+tm(new Date());logPrint(j);
+      try{if(dev&&dev.bt&&bt.mode==="mb")await mbPrint(j);else await usbWrite(printerData(j));q.shift();j.li.lastChild.textContent="✓ "+tm(new Date());logPrint(j);
         const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);h.push({n:j.it[0],c:j.c,by:j.by,t:Date.now()});store.set("hist",h);renderHist()}
       catch(e){usbFail(e);break}}
   }finally{busy=false}
@@ -581,14 +581,17 @@ function startStation(){
   else lamp("lUsb",false,"Trình duyệt này không có WebUSB: dùng Chrome trên tablet");
 }
 // ---- Bluetooth (Web Bluetooth, Chrome Android) ----
-const BT_SVC=[0x18f0,0xff00,0xffe0,0xfff0,0xae30,"e7810a71-73ae-499d-8c15-faa9aef0c3f2","49535343-fe7d-4ae5-8fa9-9fafd205e455","0000ff00-0000-1000-8000-00805f9b34fb","000018f0-0000-1000-8000-00805f9b34fb"];
+const BT_SVC=[0xabf0,0x18f0,0xff00,0xffe0,0xfff0,0xae30,"e7810a71-73ae-499d-8c15-faa9aef0c3f2","49535343-fe7d-4ae5-8fa9-9fafd205e455","0000ff00-0000-1000-8000-00805f9b34fb","000018f0-0000-1000-8000-00805f9b34fb"];
 let bt={d:null,ch:null,chars:[],idx:0,chunk:20},btTry=0;try{bt.chunk=+JSON.parse(localStorage.getItem('sgl_btSpd'))||20}catch(e){}
 const BT_PREF=["49535343-8841-43f4-a8d4-ecbe34729bb3","bef8d6c9-9c21-4c9e-b632-bd58c1009f9f","00002af1","0000ff02","0000ffe1","0000fff2","0000ae01"];
 function btRank(c){const u=c.uuid.toLowerCase();const i=BT_PREF.findIndex(p=>u.startsWith(p));return i<0?99:i}
 function btShow(){const c=bt.ch;$("btDiag").hidden=false;$("btSpdL").hidden=false;$("btSpd").value=String(bt.chunk);$("btDiag").textContent="Cổng ghi "+(bt.idx+1)+"/"+bt.chars.length+": "+(c?c.uuid.slice(0,8):"?")+(c&&c.properties.writeWithoutResponse?" (nhanh)":" (chậm)")}
 async function btSetup(d){
   bt.d=d;lamp("lUsb",null,"Đang nối Bluetooth với "+(d.name||"máy in")+"…");
-  const srv=await d.gatt.connect();const list=[];
+  const srv=await d.gatt.connect();
+  let mbs=null;try{mbs=await srv.getPrimaryService(0xabf0)}catch(e){}
+  if(mbs){await mbSetup(d,mbs);return}
+  bt.mode="raw";const list=[];
   for(const sv of await srv.getPrimaryServices()){let cs=[];try{cs=await sv.getCharacteristics()}catch(e){}for(const c of cs)if(c.properties.writeWithoutResponse||c.properties.write)list.push(c)}
   if(!list.length)throw new Error("Không tìm thấy cổng ghi của máy in");
   list.sort((a,b)=>btRank(a)-btRank(b));bt.chars=list;if(bt.idx>=list.length)bt.idx=0;bt.ch=list[bt.idx];
@@ -608,6 +611,81 @@ async function btWrite(b){
     if(nr){await c.writeValueWithoutResponse(part)}
     else await c.writeValueWithResponse(part)}
 }
+// ---- MUNBYN RW403B: giao thức Bluetooth riêng (dịch vụ ABF0, khung 0x55 + protobuf + heatshrink) ----
+const MB={ctl:null,dat:null,ntf:null,buf:[],st:0,fl:0,ck:0,cb:0,pl:[],waiters:[],info:null,per:400};
+function mbFrame(p){const n=p.length,f=new Uint8Array(n+4);f[0]=0x55;f[1]=n&255;f[2]=(n>>8)&255;let c=f[0]^f[1]^f[2];f[2]|=(c&0x0c)<<4;f[3]=(c>>4)&3;for(const b of p)c^=b;f[3]|=c&0xfc;f.set(p,4);return f}
+function pbVar(a,v){v=Math.floor(v);do{let b=v%128;v=Math.floor(v/128);if(v)b|=128;a.push(b)}while(v)}
+function pbInt(a,f,v){pbVar(a,f<<3);pbVar(a,v)}
+function pbSInt(a,f,v){pbInt(a,f,v>=0?v*2:(-v)*2-1)}
+function pbBytes(a,f,b){pbVar(a,(f<<3)|2);pbVar(a,b.length);for(const x of b)a.push(x)}
+function mbSend(ev,{si=null,data=null}={}){const a=[];pbInt(a,1,ev);if(si!==null)pbSInt(a,4,si);if(data)pbBytes(a,5,data);return mbFrame(new Uint8Array(a))}
+function hsCompress(src){const out=[];let cur=0,mask=128;const put=(v,n)=>{for(let k=n-1;k>=0;k--){if((v>>k)&1)cur|=mask;mask>>=1;if(!mask){out.push(cur);cur=0;mask=128}}};
+  const W=2048,L=16,N=src.length;let i=0;
+  while(i<N){const st=Math.max(0,i-W),mx=Math.min(L,N-i);let bd=0,bl=0;
+    if(mx>=2&&i>0){for(let c=i-1;c>=st;c--){if(src[c]===src[i]){let l=1;while(l<mx&&src[c+l]===src[i+l])l++;if(l>bl){bl=l;bd=i-c;if(l===mx)break}}}}
+    if(bl>=3){put(0,1);put(bd-1,11);put(bl-1,4);i+=bl}else{put(1,1);put(src[i],8);i++}}
+  if(mask!==128)out.push(cur);return new Uint8Array(out)}
+function pbRead(b){const o=[];let i=0;const rv=()=>{let v=0,m=1;while(i<b.length){const x=b[i++];if(m<2**35)v+=(x&127)*m;if(!(x&128))return v%4294967296;m*=128}return v%4294967296};
+  while(i<b.length){const k=rv(),f=Math.floor(k/8),t=k&7;if(t===0)o.push([f,rv()]);else if(t===2){const n=rv();o.push([f,b.slice(i,i+n)]);i+=n}else if(t===1)i+=8;else if(t===5)i+=4;else break}return o}
+const td=new TextDecoder();
+function mbOnFrame(p){const m=pbRead(p);let ev=0,code=0,rd=null;for(const[f,v]of m){if(f===1)ev=v;else if(f===2)code=v;else if(f===3)rd=v}
+  let r={ev,code};
+  if(ev===1&&rd){const di={};for(const[f,v]of pbRead(rd)){if(f===3)di.fw=td.decode(v);else if(f===9)di.ps=+td.decode(v)||0;else if(f===13)di.ble=td.decode(v);else if(f===10)di.pt=v}r.info=di;MB.info=di}
+  else if(rd&&(ev===6||ev===4)){let c=0,info="";for(const[f,v]of pbRead(rd)){if(f===1)c=v;else if(f===2)info=td.decode(v)}r.c=c;r.info2=info}
+  const w=MB.waiters.slice();for(const x of w)if(x.test(r)){MB.waiters.splice(MB.waiters.indexOf(x),1);x.res(r)}
+}
+function mbFeed(bytes){for(const b of bytes){switch(MB.st){
+  case 0:if(b===0x55){MB.st=1;MB.ck=0x55;MB.fl=0;MB.pl=[]}break;
+  case 1:MB.fl=b;MB.ck^=b;MB.st=2;break;
+  case 2:MB.fl|=b<<8;MB.ck^=b&0x3f;MB.st=((MB.fl&0x3fff)<=1156)?3:0;break;
+  case 3:MB.cb=b;{const hc=((b&3)<<4)|((MB.fl>>12)&15);if(hc!==(MB.ck&0x3c)){MB.st=0;break}}MB.fl&=0x3fff;MB.st=MB.fl?4:0;break;
+  default:MB.pl.push(b);MB.ck^=b;if(MB.pl.length===MB.fl){if((MB.ck&0xfc)===(MB.cb&0xfc))mbOnFrame(new Uint8Array(MB.pl));MB.st=0}}}}
+function mbWait(test,ms){return new Promise((res,rej)=>{const x={test,res};MB.waiters.push(x);setTimeout(()=>{const k=MB.waiters.indexOf(x);if(k>=0){MB.waiters.splice(k,1);rej(new Error("Máy in không trả lời"))}},ms)})}
+const mbSleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function mbW(ch,b){if(ch.properties.write)await ch.writeValueWithResponse(b);else await ch.writeValueWithoutResponse(b)}
+function mbStatusText(ps){const n=["đang bận","hết giấy/không nhận tem","bộ nhớ đầy","nắp đang mở","kẹt giấy","đầu in quá nóng","pin yếu","motor quá nóng","đang dò khổ tem"];const a=[];for(let k=0;k<9;k++)if(ps&(1<<k))a.push(n[k]);return a.join(", ")}
+async function mbInfo(){const p=mbWait(r=>r.ev===1&&r.info,4000);await mbW(MB.ctl,mbSend(1));return(await p).info}
+async function mbSetup(d,sv){
+  bt.mode="mb";MB.ctl=await sv.getCharacteristic(0xabf1);MB.dat=await sv.getCharacteristic(0xabf4);MB.ntf=await sv.getCharacteristic(0xabf3);
+  MB.st=0;MB.waiters=[];
+  await MB.ntf.startNotifications();
+  if(!MB.ntf._sgl){MB.ntf._sgl=1;MB.ntf.addEventListener("characteristicvaluechanged",e=>{const v=e.target.value;mbFeed(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))})}
+  await mbSleep(200);
+  let info=null;try{info=await mbInfo()}catch(e){}
+  MB.per=info&&info.ble==="1.0.8"?148:(+store.get("mbPer",400)||400);
+  bt.ch=MB.dat;bt.chars=[MB.dat];bt.idx=0;btTry=0;dev={bt:true,productName:d.name||"RW403B"};store.set("btName",d.name||"");
+  lamp("lUsb",true,"Máy in "+$("stName").value+": "+(d.name||"RW403B")+" đã nối Bluetooth"+(info&&info.ps?" · ⚠ "+mbStatusText(info.ps):""));
+  $("btDiag").hidden=false;$("btSpdL").hidden=true;$("btNext").hidden=true;
+  $("btDiag").textContent="Giao thức MUNBYN"+(info?" · FW "+(info.fw||"?")+" · BLE "+(info.ble||"?"):" · chưa đọc được thông tin máy")+" · gói "+MB.per;
+  pump();
+}
+function mbBitmap(job){
+  const{c,W,H}=(job&&job.kind==="cup")?drawCup(8,job):drawZ(8,job),d=c.getContext("2d").getImageData(0,0,W,H).data;
+  const off=Math.max(0,Math.round(+store.get("tsplOff",0)||0)),bpr=Math.ceil(W/8)+off;
+  const bmp=new Uint8Array(bpr*H); // 1 = chấm đen, MSB = chấm bên trái
+  for(let r=0;r<H;r++)for(let x=0;x<W;x++){const i=(r*W+x)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<140)bmp[r*bpr+off+(x>>3)]|=128>>(x&7)}
+  return{bmp,bpr,H};
+}
+async function mbPrint(job){
+  if(!MB.dat)throw new Error("Chưa nối máy MUNBYN");
+  try{const info=await mbInfo();if(info.ps){if(info.ps&0x101&&!(info.ps&0xfe)){await mbSleep(4000);const i2=await mbInfo();if(i2.ps)throw new Error("Máy in: "+mbStatusText(i2.ps))}else throw new Error("Máy in: "+mbStatusText(info.ps))}}
+  catch(e){if(/Máy in:/.test(e.message))throw e}
+  const{bmp,bpr}=mbBitmap(job),wd=bpr*8,copies=Math.max(1,job.c|0);
+  const whole=hsCompress(bmp).length,base=whole>30720?4608:8192,S=Math.max(wd,base-base%wd);
+  const secs=[];for(let i=0;i<bmp.length;i+=S)secs.push(hsCompress(bmp.subarray(i,Math.min(i+S,bmp.length))));
+  const per=MB.per,NS=secs.length;
+  let printed=0;const done=new Promise((res,rej)=>{const x={test:r=>{if(r.ev===6&&r.c===10){if(r.info2==="0"){printed++;return printed>=copies}rej(new Error("Máy in báo lỗi "+r.info2+": "+mbStatusText(+r.info2)));return true}if(r.ev===6&&r.c===13&&r.info2==="1"){rej(new Error("Máy in dừng"));return true}return false},res};MB.waiters.push(x);setTimeout(()=>{const k=MB.waiters.indexOf(x);if(k>=0){MB.waiters.splice(k,1);res()}},30000)});
+  let s=0,resent={};
+  while(s<NS){const sec=secs[s],np=Math.ceil(sec.length/per);
+    const ack=mbWait(r=>(r.ev===6&&r.c===11&&r.info2==="2")||(r.ev===4&&r.code!==200),10000);
+    for(let p=0;p<np;p++){const a=[];pbInt(a,1,copies);pbBytes(a,2,sec.subarray(p*per,(p+1)*per));pbSInt(a,3,bmp.length);pbInt(a,4,np);pbInt(a,5,p+1);if(p===0)pbInt(a,6,bpr);pbInt(a,7,NS);pbInt(a,8,1);pbSInt(a,10,sec.length);pbInt(a,12,s+1);
+      await mbW(MB.dat,mbSend(4,{data:new Uint8Array(a)}));await mbSleep(3)}
+    const r=await ack;
+    if(r.ev===4){const k=r.c>=0x80000000?r.c-0x80000000:0;if(k&&!resent[k]){resent[k]=1;s=k-1;continue}throw new Error("Máy in từ chối dữ liệu (đoạn "+(s+1)+")")}
+    s++}
+  await mbSleep(2);await mbW(MB.ctl,mbSend(10));
+  await done;
+}
 async function usbRelease(){if(dev&&dev.bt)return;const d=dev;dev=null;if(d){try{await d.close()}catch(e){}}lamp("lUsb",null,"Máy in: tạm nhả (trang đang ở nền)")}
 document.addEventListener("visibilitychange",()=>{if(!stationOn)return;
   if(document.visibilityState==="visible"){wake();if(!es||es.readyState===2)listen();if(!dev&&$("conn").value==="usb"&&"usb" in navigator)usbAuto()}
@@ -615,7 +693,7 @@ document.addEventListener("visibilitychange",()=>{if(!stationOn)return;
 window.addEventListener("pagehide",()=>{if(dev&&!dev.bt){try{dev.close()}catch(e){}}});
 $("uCon").addEventListener("click",async()=>{if($("conn").value==="bt"){if(!navigator.bluetooth){lamp("lUsb",false,"Trình duyệt này không có Bluetooth web: dùng Chrome trên Android");return}try{await btConnect()}catch(e){if(e&&e.name!=="NotFoundError")lamp("lUsb",false,"Nối Bluetooth không được: "+(e.message||e))}return}try{const d=await navigator.usb.requestDevice({filters:$("pType").value==="tspl"?[]:[{vendorId:0x0a5f}]});await usbOpen(d)}catch(e){if(e&&e.name!=="NotFoundError")usbFail(e)}});
 $("uTest").addEventListener("click",()=>enqueue(makeJob()));
-$("uTxt").addEventListener("click",async()=>{if(!dev){lamp("lUsb",false,"Chưa kết nối máy in");return}const t=$("pType").value;
+$("uTxt").addEventListener("click",async()=>{if(!dev){lamp("lUsb",false,"Chưa kết nối máy in");return}if(dev.bt&&bt.mode==="mb"){try{await mbW(MB.ctl,mbSend(2));lamp("lUsb",true,"Đã gửi lệnh tự kiểm tra cho máy MUNBYN")}catch(e){lamp("lUsb",false,"Gửi không được: "+(e.message||e))}return}const t=$("pType").value;
   const z=t==="tspl"?"SIZE 51 mm,25 mm\r\nGAP 3 mm,0 mm\r\nCLS\r\nTEXT 20,40,\"3\",0,1,1,\"SAIGONESEE TEST\"\r\nPRINT 1,1\r\n":t==="escpos"?"\x1b@SAIGONESEE TEST\n\n\n\n":"^XA^FO30,40^A0N,40,40^FDSAIGONESEE TEST^FS^XZ";
   try{await usbWrite(z);lamp("lUsb",true,"Đã gửi lệnh in chữ thử")}catch(e){lamp("lUsb",false,"Gửi không được: "+(e.message||e))}});
 $("btSpd").addEventListener("change",()=>{bt.chunk=+$("btSpd").value;store.set("btSpd",bt.chunk)});
@@ -652,7 +730,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15e";
+const APPV="2026-12-15f";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
