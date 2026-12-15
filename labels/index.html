@@ -126,7 +126,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
   <div class="qk">
     <style>.qk{background:var(--yel);border:2px solid var(--ink);border-radius:14px;padding:12px;margin-bottom:14px}.qk h2{margin:0 0 8px}.qk .row{margin-top:8px}.qk .r3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}@media(max-width:480px){.qk .r3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}.qk label.f{color:var(--ink)}.qk .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}.qk .chk input{width:22px;min-height:22px}</style>
     <h2>⚡ Nhập nhanh / Quick label</h2>
-    <label class="f">Tên món / Item<input id="qName" placeholder="vd: Tiramisu" autocomplete="off"></label>
+    <label class="f" style="position:relative">Tên món / Item<input id="qName" placeholder="Gõ vài chữ: foam, pate…" autocomplete="off" autocorrect="off" spellcheck="false"><div id="qSug" hidden style="position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:2px solid var(--ink);border-radius:12px;margin-top:4px;max-height:320px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.2)"></div></label>
     <div class="r3">
       <label class="f">Hạn dùng<input id="qN" type="number" min="1" inputmode="numeric" placeholder="3"></label>
       <label class="f">Đơn vị<select id="qU"><option value="d">ngày / days</option><option value="h">giờ / hours</option></select></label>
@@ -733,7 +733,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15g";
+const APPV="2026-12-15h";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
@@ -781,12 +781,21 @@ $("cGo").addEventListener("click",async()=>{
 renderChips();
 // ---- Nhập nhanh ----
 $("qBy").value=store.get("by","");
+let qPick=null;const fold=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();
+function qSugShow(){const t=fold($("qName").value.trim()),box=$("qSug");if(!t){box.hidden=true;return}
+  const hit=items.map((x,i)=>{const e=fold(x[0]),v=fold(x[1]);const sc=e.startsWith(t)||v.startsWith(t)?0:(e.includes(" "+t)||v.includes(" "+t))?1:(e.includes(t)||v.includes(t))?2:9;return[sc,i]}).filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,8);
+  if(!hit.length){box.hidden=true;return}
+  box.innerHTML="";for(const[,i]of hit){const x=items[i],b=document.createElement("button");b.type="button";b.style.cssText="display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #eee;background:#fff;font-size:16px;color:var(--ink)";
+    b.innerHTML="<b></b> <span style='color:#777'></span><div style='font-size:13px;color:#555'></div>";b.querySelector("b").textContent=x[0];b.querySelector("span").textContent=x[1]?"· "+x[1]:"";b.querySelector("div").textContent=x[2]+" "+(x[3]==="h"?"giờ":"ngày")+" · "+x[4];
+    b.addEventListener("pointerdown",e=>e.preventDefault());b.addEventListener("click",()=>{qPick=x.slice();$("qName").value=x[0];$("qN").value=x[2];$("qU").value=x[3]==="h"?"h":"d";if([...$("qS").options].some(o=>o.value===x[4]))$("qS").value=x[4];$("qSave").checked=false;box.hidden=true;$("qMsg").textContent="Đã chọn món có sẵn: kiểm tra rồi bấm In ngay."});box.appendChild(b)}
+  box.hidden=false}
+$("qName").addEventListener("input",()=>{if(qPick)$("qSave").checked=true;qPick=null;qSugShow()});$("qName").addEventListener("focus",qSugShow);$("qName").addEventListener("blur",()=>setTimeout(()=>$("qSug").hidden=true,150));
 $("qGo").addEventListener("click",()=>{
   const name=$("qName").value.trim(),n=parseInt($("qN").value,10);
   if(!name){$("qMsg").textContent="Gõ tên món trước.";$("qName").focus();return}
   if(!(n>0)){$("qMsg").textContent="Gõ số ngày (hoặc giờ) hạn dùng.";$("qN").focus();return}
   const by=$("qBy").value.trim().toUpperCase();
-  quick=[name,"",String(n),$("qU").value,$("qS").value,"Khác"];
+  quick=(qPick&&qPick[0]===name)?[name,qPick[1]||"",String(n),$("qU").value,$("qS").value,qPick[5]||"Khác"]:[name,"",String(n),$("qU").value,$("qS").value,"Khác"];
   if($("qSave").checked){if(shared){pushItem(quick.slice()).then(ok=>{if(!ok)$("qMsg").textContent+=" · Chưa lưu được vào danh sách chung (mất mạng)"})}else{const i=items.findIndex(x=>x[0].toLowerCase()===name.toLowerCase());if(i>=0)items[i]=quick.slice();else items.push(quick.slice());store.set("items",items);renderTabs();renderGrid()}}
   $("by").value=by;store.set("by",by);$("cp").value=String(Math.max(1,Math.min(50,parseInt($("qC").value,10)||1)));
   ptManual=false;$("pt").value=localISO(new Date());renderPreview();
