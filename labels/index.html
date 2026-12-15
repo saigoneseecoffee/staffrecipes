@@ -99,9 +99,11 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
     <div class="lamp" id="lWake"><i></i><span>Giữ màn hình sáng</span></div>
     <div class="row">
       <label class="f" style="color:#cfc8b8">Trạm này là<select id="stName"><option value="Quầy">Quầy (pha chế)</option><option value="Bếp">Bếp</option></select></label>
-      <label class="f" style="color:#cfc8b8">Loại máy in<select id="pType"><option value="zpl">Zebra (ZD411)</option><option value="tspl">MUNBYN / TSPL (RW403B)</option></select></label>
+      <label class="f" style="color:#cfc8b8">Loại máy in<select id="pType"><option value="zpl">Zebra (ZD411)</option><option value="tspl">MUNBYN / TSPL (RW403B)</option><option value="escpos">Máy in khác / ESC-POS</option></select></label>
     </div>
-    <div class="btns"><button id="uCon">🔌 Kết nối máy in (USB)</button><button id="uTest" class="sm">In thử 1 tem</button></div>
+    <div class="row"><label class="f" style="color:#cfc8b8">Kết nối<select id="conn"><option value="usb">Dây USB</option><option value="bt">Bluetooth</option></select></label><div></div></div>
+    <div id="updBar" hidden style="margin-top:8px"><button id="updGo" class="sm">Có bản mới · bấm để tải lại</button></div>
+    <div class="btns"><button id="uCon">🔌 Kết nối máy in</button><button id="uTest" class="sm">In thử 1 tem</button></div>
     <p class="note">Để tablet mở trang này ở Chrome, màn hình sáng. Tem gửi từ điện thoại sẽ tự in.</p>
     <ul id="jobs"></ul>
   </div>
@@ -525,8 +527,15 @@ function toTSPL(copies,job){
   const tail=`\r\nPRINT 1,${copies}\r\n`,te=new TextEncoder(),h=te.encode(head),t=te.encode(tail);
   const out=new Uint8Array(h.length+bmp.length+t.length);out.set(h,0);out.set(bmp,h.length);out.set(t,h.length+bmp.length);return out;
 }
-function printerData(j){return $("pType").value==="tspl"?toTSPL(j.c,j):toZPL(+$("dpi").value,j.c,j)}
-async function usbWrite(z){const b=typeof z==="string"?new TextEncoder().encode(z):z;for(let i=0;i<b.length;i+=16384)await dev.transferOut(epOut,b.slice(i,i+16384))}
+function toESCPOS(copies,job){
+  const{c,W,H}=(job&&job.kind==="cup")?drawCup(8,job):drawZ(8,job),d=c.getContext("2d").getImageData(0,0,W,H).data,bpr=Math.ceil(W/8);
+  const one=[0x1b,0x40,0x1d,0x76,0x30,0,bpr&255,bpr>>8,H&255,H>>8];const bmp=new Uint8Array(bpr*H);
+  for(let r=0;r<H;r++)for(let xx=0;xx<W;xx++){const i=(r*W+xx)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<140)bmp[r*bpr+(xx>>3)]|=128>>(xx&7)}
+  const parts=[];for(let k=0;k<copies;k++){parts.push(Uint8Array.from(one),bmp,Uint8Array.from([0x1d,0x0c]))} // GS FF: tới tem kế
+  const n=parts.reduce((a,b)=>a+b.length,0),out=new Uint8Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out;
+}
+function printerData(j){const t=$("pType").value;return t==="tspl"?toTSPL(j.c,j):t==="escpos"?toESCPOS(j.c,j):toZPL(+$("dpi").value,j.c,j)}
+async function usbWrite(z){const b=typeof z==="string"?new TextEncoder().encode(z):z;if(dev&&dev.bt)return btWrite(b);for(let i=0;i<b.length;i+=16384)await dev.transferOut(epOut,b.slice(i,i+16384))}
 function addJob(txt,ok){const li=document.createElement("li");li.innerHTML=`<span>${esc(txt)}</span><span>${ok===true?"✓":ok===false?"✗":"…"} ${tm(new Date())}</span>`;$("jobs").prepend(li);while($("jobs").children.length>40)$("jobs").lastChild.remove();return li}
 async function pump(){
   if(busy||!dev)return;busy=true;
@@ -567,15 +576,39 @@ function startStation(){
   if(!code){code=rid();store.set("code",code)}
   drawQR();listen();wake();
   if(!$("via").dataset.touched)$("via").value="usb";
-  if("usb" in navigator){usbAuto();navigator.usb.addEventListener("disconnect",e=>{if(e.device===dev)usbFail()});navigator.usb.addEventListener("connect",()=>usbAuto())}
+  if($("conn").value==="bt")lamp("lUsb",false,"Bluetooth: bấm Kết nối máy in và chọn máy "+(store.get("btName","")||"MUNBYN"));
+  else if("usb" in navigator){usbAuto();navigator.usb.addEventListener("disconnect",e=>{if(e.device===dev)usbFail()});navigator.usb.addEventListener("connect",()=>usbAuto())}
   else lamp("lUsb",false,"Trình duyệt này không có WebUSB: dùng Chrome trên tablet");
 }
-async function usbRelease(){const d=dev;dev=null;if(d){try{await d.close()}catch(e){}}lamp("lUsb",null,"Máy in: tạm nhả (trang đang ở nền)")}
+// ---- Bluetooth (Web Bluetooth, Chrome Android) ----
+const BT_SVC=[0x18f0,0xff00,0xffe0,0xfff0,0xae30,"e7810a71-73ae-499d-8c15-faa9aef0c3f2","49535343-fe7d-4ae5-8fa9-9fafd205e455","0000ff00-0000-1000-8000-00805f9b34fb","000018f0-0000-1000-8000-00805f9b34fb"];
+let bt={d:null,ch:null,chunk:180},btTry=0;
+async function btSetup(d){
+  bt.d=d;lamp("lUsb",null,"Đang nối Bluetooth với "+(d.name||"máy in")+"…");
+  const srv=await d.gatt.connect();let ch=null;
+  for(const sv of await srv.getPrimaryServices()){for(const c of await sv.getCharacteristics()){if(c.properties.writeWithoutResponse||c.properties.write){ch=c;break}}if(ch)break}
+  if(!ch)throw new Error("Không tìm thấy cổng ghi của máy in");
+  bt.ch=ch;btTry=0;dev={bt:true,productName:d.name||"Bluetooth"};store.set("btName",d.name||"");
+  lamp("lUsb",true,"Máy in "+$("stName").value+": "+(d.name||"Bluetooth")+" đã nối Bluetooth");pump();
+}
+async function btConnect(){
+  const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:BT_SVC});
+  d.addEventListener("gattserverdisconnected",()=>{bt.ch=null;if(dev&&dev.bt)dev=null;lamp("lUsb",false,"Bluetooth bị ngắt, đang nối lại…");setTimeout(btRetry,1500)});
+  await btSetup(d);
+}
+async function btRetry(){if(!bt.d||bt.ch)return;if(btTry++>20){lamp("lUsb",false,"Mất Bluetooth: bấm Kết nối máy in");return}try{await btSetup(bt.d)}catch(e){setTimeout(btRetry,3000)}}
+async function btWrite(b){
+  const w=async x=>bt.ch.properties.writeWithoutResponse?bt.ch.writeValueWithoutResponse(x):bt.ch.writeValue(x);
+  for(let i=0;i<b.length;i+=bt.chunk){const part=b.slice(i,i+bt.chunk);
+    try{await w(part)}catch(e){if(bt.chunk>20){bt.chunk=20;i-=180;continue}throw e}
+    if(bt.ch.properties.writeWithoutResponse)await new Promise(r=>setTimeout(r,8))}
+}
+async function usbRelease(){if(dev&&dev.bt)return;const d=dev;dev=null;if(d){try{await d.close()}catch(e){}}lamp("lUsb",null,"Máy in: tạm nhả (trang đang ở nền)")}
 document.addEventListener("visibilitychange",()=>{if(!stationOn)return;
-  if(document.visibilityState==="visible"){wake();if(!es||es.readyState===2)listen();if(!dev&&"usb" in navigator)usbAuto()}
+  if(document.visibilityState==="visible"){wake();if(!es||es.readyState===2)listen();if(!dev&&$("conn").value==="usb"&&"usb" in navigator)usbAuto()}
   else usbRelease()});
-window.addEventListener("pagehide",()=>{if(dev){try{dev.close()}catch(e){}}});
-$("uCon").addEventListener("click",async()=>{try{const d=await navigator.usb.requestDevice({filters:$("pType").value==="tspl"?[]:[{vendorId:0x0a5f}]});await usbOpen(d)}catch(e){if(e&&e.name!=="NotFoundError")usbFail(e)}});
+window.addEventListener("pagehide",()=>{if(dev&&!dev.bt){try{dev.close()}catch(e){}}});
+$("uCon").addEventListener("click",async()=>{if($("conn").value==="bt"){if(!navigator.bluetooth){lamp("lUsb",false,"Trình duyệt này không có Bluetooth web: dùng Chrome trên Android");return}try{await btConnect()}catch(e){if(e&&e.name!=="NotFoundError")lamp("lUsb",false,"Nối Bluetooth không được: "+(e.message||e))}return}try{const d=await navigator.usb.requestDevice({filters:$("pType").value==="tspl"?[]:[{vendorId:0x0a5f}]});await usbOpen(d)}catch(e){if(e&&e.name!=="NotFoundError")usbFail(e)}});
 $("uTest").addEventListener("click",()=>enqueue(makeJob()));
 $("newCode").addEventListener("click",()=>{const b=$("newCode");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Bấm lần nữa để đổi mã";setTimeout(()=>{b.dataset.arm="";b.textContent="Đổi mã (điện thoại cũ phải quét lại)"},3000);return}
   code=rid();store.set("code",code);lastId="";store.set("lastId","");b.dataset.arm="";b.textContent="Đổi mã (điện thoại cũ phải quét lại)";$("qr").innerHTML="";drawQR();listen();renderPair()});
@@ -609,11 +642,11 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15b";
+const APPV="2026-12-15c";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
-    if(m&&m[1]!==APPV&&!q.length&&!busy)location.reload();
+    if(m&&m[1]!==APPV&&!q.length&&!busy){if(dev&&dev.bt)$("updBar").hidden=false;else location.reload()}
   }catch(e){}
 }
 setInterval(checkUpdate,10*60e3);
@@ -628,9 +661,10 @@ function backfill(){
 }
 setTimeout(backfill,3000);
 // ---- Nhiều trạm: Quầy / Bếp, Zebra / MUNBYN ----
-$("stName").value=store.get("stName","Quầy");$("pType").value=store.get("pType","zpl");$("dest").value=store.get("dest","Quầy");
+$("conn").value=store.get("conn","usb");$("conn").addEventListener("change",()=>store.set("conn",$("conn").value));$("updGo").addEventListener("click",()=>location.reload());
+$("stName").value=store.get("stName","Quầy");$("pType").value=store.get("pType","zpl");if($("pType").value!=="zpl"&&$("sz").value==="shop"){$("sz").value="z21";store.set("size2","z21")}$("dest").value=store.get("dest","Quầy");
 $("stName").addEventListener("change",()=>{store.set("stName",$("stName").value);if(dev)lamp("lUsb",true,"Máy in "+$("stName").value+": "+(dev.productName||"máy in")+" đã kết nối")});
-$("pType").addEventListener("change",()=>{store.set("pType",$("pType").value);if($("pType").value==="tspl"&&$("sz").value==="shop"){$("sz").value="z21";store.set("size2","z21");renderPreview()}});
+$("pType").addEventListener("change",()=>{store.set("pType",$("pType").value);if($("pType").value!=="zpl"&&$("sz").value==="shop"){$("sz").value="z21";store.set("size2","z21");renderPreview()}});
 $("dest").addEventListener("change",()=>store.set("dest",$("dest").value));
 $("destWrap").hidden=!!store.get("station",0);
 $("useCodeGo").addEventListener("click",()=>{const c=$("useCode").value.trim().toLowerCase().replace(/[^a-z0-9]/g,"");if(c.length<8){$("useCode").value="";$("useCode").placeholder="Mã phải 10 ký tự";return}
