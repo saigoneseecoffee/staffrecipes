@@ -155,6 +155,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
       <label class="f">Tặng / For (tuỳ chọn)<input id="cTo" placeholder="vd: City Hall" autocomplete="off"></label>
       <label class="f">Số tem<input id="cC" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
     </div>
+    <div class="row"><label class="f">Ngày ghi trên tem / Made<input id="cDate" type="date"></label></div>
     <div id="cupPrev"></div>
     <div class="btns"><button class="pri" id="cGo">🖨 In tem ly</button></div>
     <p class="note" id="cMsg"></p>
@@ -735,7 +736,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15k";
+const APPV="2026-12-15l";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
@@ -767,11 +768,14 @@ $("useCodeGo").addEventListener("click",()=>{const c=$("useCode").value.trim().t
 // ---- Tem ly nước ----
 const ALG=["Milk","Soy","Tree nuts","Peanuts","Coconut","Egg","Wheat","Sesame"];
 const cupState=store.get("cup",{});["cName","cIng","cAlg","cTo"].forEach(id=>{if(cupState[id])$(id).value=cupState[id]});
-function cupJob(){return{v:1,kind:"cup",name:$("cName").value.trim(),ing:$("cIng").value.trim().replace(/\s+/g," "),alg:$("cAlg").value.trim(),to:$("cTo").value.trim(),by:$("by").value.trim().toUpperCase(),c:Math.max(1,Math.min(50,parseInt($("cC").value,10)||1)),prep:Date.now(),t:Date.now()}}
+const todayISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+$("cDate").value=(cupState.cDate&&cupState.cDate>=todayISO())?cupState.cDate:todayISO();
+function cupMade(){const v=$("cDate").value;if(!/^\d{4}-\d\d-\d\d$/.test(v))return Date.now();const[y,m,d]=v.split("-").map(Number);const t=new Date();t.setFullYear(y,m-1,d);return t.getTime()}
+function cupJob(){return{v:1,kind:"cup",name:$("cName").value.trim(),ing:$("cIng").value.trim().replace(/\s+/g," "),alg:$("cAlg").value.trim(),to:$("cTo").value.trim(),by:$("by").value.trim().toUpperCase(),c:Math.max(1,Math.min(50,parseInt($("cC").value,10)||1)),prep:cupMade(),t:Date.now()}}
 function renderChips(){const cur=$("cAlg").value.split(/\s*,\s*/).filter(Boolean);$("cChips").innerHTML=ALG.map(a=>`<button type="button" class="${cur.includes(a)?"on":""}" data-a="${a}">${a}</button>`).join("")}
 function cupPreview(){const j=cupJob();if(!j.name){$("cupPrev").innerHTML='<p class="note">Gõ tên nước để xem tem.</p>';return}
   const{c}=drawCup(8,j);$("cupPrev").innerHTML="";$("cupPrev").appendChild(c)}
-["cName","cIng","cAlg","cTo"].forEach(id=>$(id).addEventListener("input",()=>{const o={};["cName","cIng","cAlg","cTo"].forEach(k=>o[k]=$(k).value);store.set("cup",o);if(id==="cAlg")renderChips();cupPreview()}));
+["cName","cIng","cAlg","cTo","cDate"].forEach(id=>$(id).addEventListener(id==="cDate"?"change":"input",()=>{const o={};["cName","cIng","cAlg","cTo","cDate"].forEach(k=>o[k]=$(k).value);store.set("cup",o);if(id==="cAlg")renderChips();cupPreview()}));
 $("cChips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;let cur=$("cAlg").value.split(/\s*,\s*/).filter(Boolean);const a=b.dataset.a;cur=cur.includes(a)?cur.filter(x=>x!==a):cur.concat(a);$("cAlg").value=cur.join(", ");$("cAlg").dispatchEvent(new Event("input"))});
 $("cupBox").addEventListener("toggle",()=>{if($("cupBox").open){try{document.fonts.load("900 20px Nunito").then(cupPreview)}catch(e){cupPreview()}}});
 $("cGo").addEventListener("click",async()=>{
