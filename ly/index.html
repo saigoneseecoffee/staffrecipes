@@ -146,7 +146,7 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
 </div></dialog>
 
 <script>
-const APPV="2026-12-14i";
+const APPV="2026-12-14j";
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem("sgly_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sgly_"+k,JSON.stringify(v))}catch(e){}}};
 const PRESETS={
@@ -184,7 +184,7 @@ $("plus").onclick=()=>{$("qty").value=Math.min(20,(+$("qty").value||1)+1);draw()
 let cart=[];
 function resetItem(){["note","drink"].forEach(id=>$(id).value="");sel.drink="";$("qty").value=1;applyPreset();draw()}
 function resetForm(){["name","order"].forEach(id=>$(id).value="");cart=[];renderCart();resetItem()}
-function optText(j){const isN=v=>/bình thường/.test(v||"");const D=P().defaults;return[j.temp,j.size&&("Size "+j.size),j.milk&&j.milk!==D.milk&&(/milk/i.test(j.milk)?j.milk:j.milk+" milk"),j.sugar&&!isN(j.sugar)&&(/đường/.test(j.sugar)?j.sugar:j.sugar+" đường"),!isN(j.ice)&&j.ice].filter(Boolean).join(" · ")}
+function optText(j){const isN=v=>/bình thường/.test(v||"");const D=P().defaults;return[j.temp,j.size&&("Size "+j.size),j.milk&&j.milk!==D.milk&&(/milk/i.test(j.milk)?j.milk:j.milk+" milk"),j.sugar&&(/đường/i.test(j.sugar)?j.sugar:j.sugar+" đường"),j.ice&&(/đá/i.test(j.ice)?j.ice:"Đá "+j.ice)].filter(Boolean).join(" · ")}
 function totalOf(o){return o.items.reduce((a,b)=>a+(b.qty||1),0)}
 function renderCart(){const n=cart.reduce((a,b)=>a+b.qty,0);
   $("cart").innerHTML=cart.length?`<div class="hd"><span>Order này: ${n} ly</span></div>`+cart.map((it,i)=>`<div class="ln"><span class="q">${it.qty}×</span><span class="t"><b>${esc(it.drink)}</b><br><small>${esc([optText(it),it.note&&("★ "+it.note)].filter(Boolean).join(" · ")||"bình thường")}</small></span><button type="button" data-rm="${i}" aria-label="Bỏ">✕</button></div>`).join(""):"";
@@ -231,14 +231,13 @@ function render(o,j,idx,total,W){
   if(j.drink){const d=fitLines(c,j.drink,inner,Math.round(52*sc),Math.round(32*sc),3,700);for(const l of d.lines){c.font=`700 ${d.size}px ${FONT}`;c.fillText(l,pad,y);y+=Math.round(d.size*1.15)}}
   // tuỳ chọn
   const opts=optText(j);
-  if(opts){c.font=`600 ${Math.round(32*sc)}px ${FONT}`;for(const l of wrap(c,opts,inner)){c.fillText(l,pad,y);y+=Math.round(40*sc)}}
+  if(opts){c.font=`600 ${Math.round(32*sc)}px ${FONT}`;const ul=[];let cur="";for(const u of opts.split(" · ")){const t=cur?cur+" · "+u:u;if(!cur||c.measureText(t).width<=inner)cur=t;else{ul.push(cur);cur=u}}if(cur)ul.push(cur);for(const l of ul){c.fillText(l,pad,y);y+=Math.round(40*sc)}}
   // ghi chú: ô viền đậm
   if(j.note){y+=Math.round(6*sc);c.font=`700 ${Math.round(32*sc)}px ${FONT}`;const ls=wrap(c,"★ "+j.note,inner-24*sc),h=ls.length*40*sc+16*sc;c.lineWidth=4;c.strokeRect(pad+2,y,inner-4,h);let yy=y+8*sc;for(const l of ls){c.fillText(l,pad+12*sc,yy);yy+=40*sc}y+=h}
   y+=Math.round(14*sc);
-  if(o._tear){// đường xé tay ở cuối tem
-    y+=Math.round(26*sc);c.font=`700 ${Math.round(26*sc)}px ${FONT}`;c.fillText("✂",pad,y-Math.round(14*sc));
-    const x0=pad+Math.round(34*sc);for(let x=x0;x<W-pad;x+=Math.round(18*sc))c.fillRect(x,y-2,Math.round(10*sc),4);
-    y+=Math.round(10*sc)}
+  if(o._tear&&idx<total){// đường xé tay giữa các tem
+    y+=Math.round(4*sc);for(let x=0;x<W;x+=Math.round(16*sc))c.fillRect(x,y,Math.round(9*sc),4);
+    y+=Math.round(16*sc)}
   const out=document.createElement("canvas");out.width=W;out.height=Math.ceil(y);out.getContext("2d").drawImage(cv,0,0);
   return out;
 }
@@ -251,9 +250,9 @@ function draw(){const o=orderNow(),it=itemNow()||cart[cart.length-1]||{drink:""}
 
 /* ---------- gửi lệnh in (Epson ePOS-Print XML) ---------- */
 function eposXML(o){let x='<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">';const total=totalOf(o);let k=0;o=Object.assign({},o,{_tear:cfg.tear!==false});
-  for(const j of o.items)for(let i=1;i<=(j.qty||1);i++){k++;const m=toMono(render(o,j,k,total,cfg.width));x+=`<image width="${m.W}" height="${m.H}" color="color_1" mode="mono">${m.b64}</image>${cutXML()}`}
+  for(const j of o.items)for(let i=1;i<=(j.qty||1);i++){k++;const m=toMono(render(o,j,k,total,cfg.width));x+=`<image width="${m.W}" height="${m.H}" color="color_1" mode="mono">${m.b64}</image>${cutXML(k===total)}`}
   return x+"</epos-print>"}
-function cutXML(){const c=cfg.cut||"full_cut_feed";return '<feed line="3"/>'+(c==="esc"?'<command>1D564103</command>':'<cut type="'+c+'"/>')}
+function cutXML(last){if(cfg.tear!==false)return last?'<feed line="4"/>':'';const c=cfg.cut||"full_cut_feed";return '<feed line="3"/>'+(c==="esc"?'<command>1D564103</command>':'<cut type="'+c+'"/>')}
 async function sendDirect(xml){
   if(!cfg.ip)throw new Error("Chưa nhập IP máy in (bấm ⚙︎ Máy in)");
   const proto=cfg.mode==="http"?"http":"https";
