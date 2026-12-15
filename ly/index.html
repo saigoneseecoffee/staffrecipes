@@ -121,8 +121,8 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
   <label class="l">Khổ giấy</label>
   <div class="seg" id="paper"><button type="button" data-v="576">80 mm</button><button type="button" data-v="384">58 mm</button></div>
   <label class="l">Cắt giấy</label>
-  <div class="seg" id="cutm"><button type="button" data-v="full_cut_feed">Cắt đứt hẳn</button><button type="button" data-v="feed">Cắt dính 1 chút</button></div>
-  <small class="h">Máy mặc định chỉ cắt gần đứt (còn dính 1 điểm để xé). Nếu chọn "Cắt đứt hẳn" mà in báo lỗi thì đổi lại.</small>
+  <div class="seg" id="cutm"><button type="button" data-v="full_cut_feed">Cắt đứt hẳn</button><button type="button" data-v="feed">Cắt dính 1 chút</button><button type="button" data-v="esc">Lệnh ESC/POS</button></div>
+  <small class="h">Máy mặc định chỉ cắt gần đứt (còn dính 1 điểm để xé). Nếu máy không cắt, thử "Lệnh ESC/POS".</small>
   <label class="l">Danh sách món (mỗi dòng 1 món)</label>
   <textarea id="drinkList" rows="6" style="font-size:16px"></textarea>
   <div class="acts">
@@ -141,10 +141,11 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
     <li>Nếu vẫn không in được: chọn <b>Bluetooth</b> (đi qua app Epson TM Print Assistant).</li>
   </ol>
   <div class="acts"><button class="btn p" id="save" type="button">Lưu</button></div>
+  <small class="h" id="ver" style="text-align:center"></small>
 </div></dialog>
 
 <script>
-const APPV="2026-12-14g";
+const APPV="2026-12-14h";
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem("sgly_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sgly_"+k,JSON.stringify(v))}catch(e){}}};
 const PRESETS={
@@ -245,8 +246,9 @@ function draw(){const o=orderNow(),it=itemNow()||cart[cart.length-1]||{drink:""}
 
 /* ---------- gửi lệnh in (Epson ePOS-Print XML) ---------- */
 function eposXML(o){let x='<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">';const total=totalOf(o);let k=0;
-  for(const j of o.items)for(let i=1;i<=(j.qty||1);i++){k++;const m=toMono(render(o,j,k,total,cfg.width));x+=`<image width="${m.W}" height="${m.H}" color="color_1" mode="mono">${m.b64}</image><feed line="1"/><cut type="${cfg.cut||"full_cut_feed"}"/>`}
+  for(const j of o.items)for(let i=1;i<=(j.qty||1);i++){k++;const m=toMono(render(o,j,k,total,cfg.width));x+=`<image width="${m.W}" height="${m.H}" color="color_1" mode="mono">${m.b64}</image>${cutXML()}`}
   return x+"</epos-print>"}
+function cutXML(){const c=cfg.cut||"full_cut_feed";return c==="esc"?'<command>1D564103</command>':'<feed line="1"/><cut type="'+c+'"/>'}
 async function sendDirect(xml){
   if(!cfg.ip)throw new Error("Chưa nhập IP máy in (bấm ⚙︎ Máy in)");
   const proto=cfg.mode==="http"?"http":"https";
@@ -285,7 +287,7 @@ $("hist").addEventListener("click",e=>{const b=e.target.closest("button[data-i]"
 function segSet(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(v))))}
 const HELP={https:"Máy in có Wi-Fi: điện thoại gửi thẳng tới máy in. Cần chấp nhận chứng chỉ máy in 1 lần (nút Mở trang máy in).",http:"Chỉ dùng nếu Wi-Fi HTTPS không chạy. Nhiều trình duyệt chặn cách này.",app:"Máy in Bluetooth: tem gửi qua app Epson TM Print Assistant, app in qua Bluetooth."};
 function modeUI(){const w=cfg.mode!=="app";$("modeHelp").textContent=HELP[cfg.mode];$("wifiBox").style.display=w?"":"none";$("cert").style.display=w?"":"none";$("wifiSteps").style.display=w?"":"none";$("btSteps").style.display=w?"none":""}
-function openSet(){$("ip").value=cfg.ip;segSet("preset",cfg.preset);$("nextOrd").value=LS.get("nextOrd",1);$("ordBox").style.display=P().autoOrder?"":"none";segSet("mode",cfg.mode);segSet("paper",cfg.width);segSet("cutm",cfg.cut||"full_cut_feed");modeUI();$("drinkList").value=drinks.join("\n");$("dlg").showModal()}
+function openSet(){$("ip").value=cfg.ip;segSet("preset",cfg.preset);$("nextOrd").value=LS.get("nextOrd",1);$("ordBox").style.display=P().autoOrder?"":"none";segSet("mode",cfg.mode);segSet("paper",cfg.width);segSet("cutm",cfg.cut||"full_cut_feed");modeUI();$("drinkList").value=drinks.join("\n");$("ver").textContent="Phiên bản "+APPV;$("dlg").showModal()}
 $("setBtn").onclick=openSet;
 $("mode").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.mode=b.dataset.v;segSet("mode",cfg.mode);modeUI()};
 $("preset").onclick=e=>{const b=e.target.closest("button");if(!b)return;readSet();cfg.preset=b.dataset.v;segSet("preset",cfg.preset);LS.set("cfg",cfg);applyPreset();$("drinkList").value=drinks.join("\n");$("ordBox").style.display=P().autoOrder?"":"none";draw()};
