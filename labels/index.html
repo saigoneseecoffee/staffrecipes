@@ -735,7 +735,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15i";
+const APPV="2026-12-15j";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
@@ -743,6 +743,7 @@ async function checkUpdate(){
   }catch(e){}
 }
 setInterval(checkUpdate,10*60e3);
+setTimeout(checkUpdate,1500);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});
 // Tem in trước khi có nhật ký (trước 4:36 PM 10/12/2026) chỉ nằm trong máy tablet: gửi bù 1 lần
 function backfill(){
   if(!shared||!store.get("station",0)||store.get("backfill1",0))return;
