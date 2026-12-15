@@ -43,6 +43,14 @@ input:focus,textarea:focus{outline:none;border-color:var(--k)}
 .prev{margin-top:18px;background:#fff;border:1px dashed #bbb;border-radius:12px;padding:10px;text-align:center}
 .prev canvas{max-width:100%;height:auto;image-rendering:pixelated;border:1px solid #eee}
 .hist{margin-top:18px}
+.addb{width:100%;background:#fff;border:2px solid var(--k);color:var(--k);font-size:17px;padding:13px 10px}
+.cart{margin-top:12px}
+.cart .hd{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:15px;margin:0 2px 6px}
+.cart .ln{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--k);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.cart .ln .q{background:var(--k);color:var(--y);border-radius:10px;min-width:38px;text-align:center;font-weight:800;padding:6px 4px}
+.cart .ln .t{flex:1;font-size:15px;line-height:1.3}
+.cart .ln .t small{color:var(--mut)}
+.cart .ln button{border:0;background:#f1ece0;border-radius:10px;width:38px;height:38px;font-size:18px}
 .hist .it{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:15px}
 .hist .it button{border:0;background:var(--y);border-radius:10px;padding:8px 12px;font:inherit;font-weight:700}
 dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);max-height:90vh}
@@ -61,8 +69,11 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
 <body>
 <header><b id="hdr">SAIGONESEE · TÊN LY</b><button id="setBtn" type="button">⚙︎ Máy in</button></header>
 <main>
-  <label class="l" for="name">Tên khách</label>
-  <input id="name" type="text" autocomplete="off" autocapitalize="words" placeholder="VD: Linh">
+  <div class="row">
+    <div style="flex:2.2"><label class="l" for="name">Tên khách</label><input id="name" type="text" autocomplete="off" autocapitalize="words" placeholder="VD: Linh"></div>
+    <div><label class="l" for="order">Order #</label><input id="order" type="text" inputmode="numeric" autocomplete="off" placeholder="#"></div>
+  </div>
+  <div id="cart" class="cart"></div>
 
   <label class="l">Món</label>
   <div class="chips" id="drinks"></div>
@@ -77,10 +88,11 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
   <label class="l" for="note">Ghi chú</label>
   <input id="note" type="text" autocomplete="off" placeholder="VD: thêm shot, ít ngọt, extra boba…">
 
-  <div class="row">
-    <div><label class="l" for="order">Số order</label><input id="order" type="text" inputmode="numeric" autocomplete="off" placeholder="#"></div>
-    <div><label class="l">Số ly</label><div class="cnt"><button type="button" id="minus">−</button><input id="qty" type="number" min="1" max="20" value="1"><button type="button" id="plus">+</button></div></div>
+  <div class="row" style="align-items:flex-end">
+    <div><label class="l">Số ly món này</label><div class="cnt"><button type="button" id="minus">−</button><input id="qty" type="number" min="1" max="20" value="1"><button type="button" id="plus">+</button></div></div>
+    <div><button type="button" id="addItem" class="btn addb">＋ Thêm vào order</button></div>
   </div>
+  <small class="h">Khách gọi nhiều món khác nhau: chọn món 1 → bấm <b>Thêm vào order</b> → chọn món 2… rồi bấm In. Mỗi ly ra 1 tem.</small>
 
   <div class="prev"><canvas id="cv" width="576" height="300"></canvas><small class="h">Xem trước tem (đen trắng, đúng như máy in)</small></div>
 
@@ -132,7 +144,7 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
 </div></dialog>
 
 <script>
-const APPV="2026-12-14f";
+const APPV="2026-12-14g";
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem("sgly_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sgly_"+k,JSON.stringify(v))}catch(e){}}};
 const PRESETS={
@@ -167,17 +179,29 @@ document.querySelectorAll("[data-g]").forEach(el=>el.addEventListener("click",e=
 $("qty").addEventListener("input",draw);
 $("minus").onclick=()=>{$("qty").value=Math.max(1,(+$("qty").value||1)-1);draw()};
 $("plus").onclick=()=>{$("qty").value=Math.min(20,(+$("qty").value||1)+1);draw()};
-function resetForm(){["name","note","order","drink"].forEach(id=>$(id).value="");sel.drink="";$("qty").value=1;applyPreset();draw()}
+let cart=[];
+function resetItem(){["note","drink"].forEach(id=>$(id).value="");sel.drink="";$("qty").value=1;applyPreset();draw()}
+function resetForm(){["name","order"].forEach(id=>$(id).value="");cart=[];renderCart();resetItem()}
+function optText(j){const isN=v=>/bình thường/.test(v||"");const D=P().defaults;return[j.temp,j.size&&("Size "+j.size),j.milk&&j.milk!==D.milk&&(/milk/i.test(j.milk)?j.milk:j.milk+" milk"),j.sugar&&!isN(j.sugar)&&(/đường/.test(j.sugar)?j.sugar:j.sugar+" đường"),!isN(j.ice)&&j.ice].filter(Boolean).join(" · ")}
+function totalOf(o){return o.items.reduce((a,b)=>a+(b.qty||1),0)}
+function renderCart(){const n=cart.reduce((a,b)=>a+b.qty,0);
+  $("cart").innerHTML=cart.length?`<div class="hd"><span>Order này: ${n} ly</span></div>`+cart.map((it,i)=>`<div class="ln"><span class="q">${it.qty}×</span><span class="t"><b>${esc(it.drink)}</b><br><small>${esc([optText(it),it.note&&("★ "+it.note)].filter(Boolean).join(" · ")||"bình thường")}</small></span><button type="button" data-rm="${i}" aria-label="Bỏ">✕</button></div>`).join(""):"";
+  updBtn()}
+function updBtn(){const o=orderNow(),n=totalOf(o);$("print").textContent=n>1?`🖨 In ${n} tem`:"🖨 In tên ly"}
+$("cart").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;cart.splice(+b.dataset.rm,1);renderCart();draw()});
+$("addItem").onclick=()=>{const it=itemNow();if(!it){msg("Chọn món trước rồi mới thêm","err");return}cart.push(it);msg(`Đã thêm ${it.qty}× ${it.drink}. Chọn món tiếp hoặc bấm In.`,"ok");renderCart();resetItem();window.scrollTo({top:0,behavior:"smooth"})}
 $("clear").onclick=()=>{resetForm();msg("");$("name").focus()};
 function bumpOrder(j){if(!P().autoOrder)return;const n=parseInt(String(j.order).replace(/\D/g,""),10);LS.set("nextOrd",(isNaN(n)?LS.get("nextOrd",1):n)+1)}
 
-function current(){return{name:$("name").value.trim(),drink:($("drink").value.trim()||sel.drink),temp:sel.temp,size:sel.size,milk:sel.milk,sugar:sel.sugar,ice:sel.ice,note:$("note").value.trim(),order:$("order").value.trim(),qty:Math.max(1,Math.min(20,+$("qty").value||1))}}
+function itemNow(){const d=$("drink").value.trim()||sel.drink;if(!d)return null;return{drink:d,temp:sel.temp,size:sel.size,milk:sel.milk,sugar:sel.sugar,ice:sel.ice,note:$("note").value.trim(),qty:Math.max(1,Math.min(20,+$("qty").value||1))}}
+function orderNow(){const it=itemNow();return{name:$("name").value.trim(),order:$("order").value.trim(),items:cart.concat(it?[it]:[])}}
+function normOrder(o){return o.items?o:{name:o.name,order:o.order,t:o.t,items:[o]}}
 
 /* ---------- vẽ tem ---------- */
 const FONT='"Be Vietnam Pro", system-ui, sans-serif';
 function wrap(ctx,text,maxW){const words=String(text).split(/\s+/).filter(Boolean),lines=[];let cur="";for(const w of words){const t=cur?cur+" "+w:w;if(ctx.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=w}}if(cur)lines.push(cur);return lines}
 function fitLines(ctx,text,maxW,maxSize,minSize,maxLines,weight){for(let s=maxSize;s>=minSize;s-=2){ctx.font=`${weight} ${s}px ${FONT}`;const ls=wrap(ctx,text,maxW);if(ls.length<=maxLines&&ls.every(l=>ctx.measureText(l).width<=maxW))return{size:s,lines:ls}}ctx.font=`${weight} ${minSize}px ${FONT}`;return{size:minSize,lines:wrap(ctx,text,maxW)}}
-function render(j,idx,W){
+function render(o,j,idx,total,W){
   const pad=W>400?14:8, inner=W-pad*2, sc=W/576;
   const cv=document.createElement("canvas");cv.width=W;cv.height=1400;const c=cv.getContext("2d");
   c.fillStyle="#fff";c.fillRect(0,0,W,cv.height);c.fillStyle="#000";c.textBaseline="top";
@@ -188,24 +212,23 @@ function render(j,idx,W){
     let fs=Math.round(30*sc);c.font=`800 ${fs}px ${FONT}`;while(c.measureText(ev).width>inner-20&&fs>14){fs-=1;c.font=`800 ${fs}px ${FONT}`}
     c.fillText(ev,W/2,y+(bh-fs)/2-1);c.textAlign="left";c.fillStyle="#000";y+=bh+Math.round(8*sc)}
   // dòng đầu: SAIGONESEE (hoặc số order ở sự kiện) + giờ
-  c.font=`800 ${Math.round(30*sc)}px ${FONT}`;c.fillText(ev?(j.order?"ORDER #"+j.order.replace(/^#/,""):""):"SAIGONESEE",pad,y);
+  c.font=`800 ${Math.round(30*sc)}px ${FONT}`;c.fillText(ev?(o.order?"ORDER #"+String(o.order).replace(/^#/,""):""):"SAIGONESEE",pad,y);
   const now=new Date(),tm=now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
-  const right=ev?tm:[j.order?("#"+j.order.replace(/^#/,"")):"",tm].filter(Boolean).join("  ");
+  const right=ev?tm:[o.order?("#"+String(o.order).replace(/^#/,"")):"",tm].filter(Boolean).join("  ");
   c.font=`700 ${Math.round(26*sc)}px ${FONT}`;c.textAlign="right";c.fillText(right,W-pad,y+3);c.textAlign="left";
   y+=Math.round(42*sc);
   c.fillRect(pad,y,inner,3);y+=Math.round(12*sc);
   // ly x/n (ô đen bên phải) + tên khách
   let nameW=inner;
-  if(j.qty>1){const t=`${idx}/${j.qty}`;c.font=`800 ${Math.round(40*sc)}px ${FONT}`;const bw=c.measureText(t).width+24*sc,bh=56*sc;c.fillRect(W-pad-bw,y,bw,bh);c.fillStyle="#fff";c.textAlign="center";c.fillText(t,W-pad-bw/2,y+8*sc);c.textAlign="left";c.fillStyle="#000";nameW=inner-bw-12*sc}
-  const nm=j.name||"—";
+  if(total>1){const t=`${idx}/${total}`;c.font=`800 ${Math.round(40*sc)}px ${FONT}`;const bw=c.measureText(t).width+24*sc,bh=56*sc;c.fillRect(W-pad-bw,y,bw,bh);c.fillStyle="#fff";c.textAlign="center";c.fillText(t,W-pad-bw/2,y+8*sc);c.textAlign="left";c.fillStyle="#000";nameW=inner-bw-12*sc}
+  const nm=o.name||"—";
   const f=fitLines(c,nm.toUpperCase(),nameW,Math.round(112*sc),Math.round(44*sc),2,800);
   for(const l of f.lines){c.font=`800 ${f.size}px ${FONT}`;c.fillText(l,pad,y);y+=Math.round(f.size*1.08)}
   y+=Math.round(6*sc);
   // tên món
   if(j.drink){const d=fitLines(c,j.drink,inner,Math.round(52*sc),Math.round(32*sc),3,700);for(const l of d.lines){c.font=`700 ${d.size}px ${FONT}`;c.fillText(l,pad,y);y+=Math.round(d.size*1.15)}}
   // tuỳ chọn
-  const isN=v=>/bình thường/.test(v||"");
-  const opts=[j.temp,j.size&&("Size "+j.size),j.milk&&(/milk/i.test(j.milk)?j.milk:j.milk+" milk"),j.sugar&&!isN(j.sugar)&&(/đường/.test(j.sugar)?j.sugar:j.sugar+" đường"),!isN(j.ice)&&j.ice].filter(Boolean).join(" · ");
+  const opts=optText(j);
   if(opts){c.font=`600 ${Math.round(32*sc)}px ${FONT}`;for(const l of wrap(c,opts,inner)){c.fillText(l,pad,y);y+=Math.round(40*sc)}}
   // ghi chú: ô viền đậm
   if(j.note){y+=Math.round(6*sc);c.font=`700 ${Math.round(32*sc)}px ${FONT}`;const ls=wrap(c,"★ "+j.note,inner-24*sc),h=ls.length*40*sc+16*sc;c.lineWidth=4;c.strokeRect(pad+2,y,inner-4,h);let yy=y+8*sc;for(const l of ls){c.fillText(l,pad+12*sc,yy);yy+=40*sc}y+=h}
@@ -218,11 +241,11 @@ function toMono(cv){const W=cv.width,H=cv.height,d=cv.getContext("2d").getImageD
   // ghi lại vào canvas để xem trước đúng như in
   const ctx=cv.getContext("2d"),img=ctx.createImageData(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const on=buf[y*bpr+(x>>3)]&(0x80>>(x&7)),i=(y*W+x)*4,v=on?0:255;img.data[i]=img.data[i+1]=img.data[i+2]=v;img.data[i+3]=255}ctx.putImageData(img,0,0);
   let s="";for(let i=0;i<buf.length;i+=8192)s+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));return{W,H,b64:btoa(s)}}
-function draw(){const j=current(),cv=render(j,1,cfg.width);toMono(cv);const p=$("cv");p.width=cv.width;p.height=cv.height;p.getContext("2d").drawImage(cv,0,0)}
+function draw(){const o=orderNow(),it=itemNow()||cart[cart.length-1]||{drink:""},n=Math.max(1,totalOf(o)),idx=itemNow()?n-itemNow().qty+1:n;updBtn();const cv=render(o,it,idx,n,cfg.width);toMono(cv);const p=$("cv");p.width=cv.width;p.height=cv.height;p.getContext("2d").drawImage(cv,0,0)}
 
 /* ---------- gửi lệnh in (Epson ePOS-Print XML) ---------- */
-function eposXML(j){let x='<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">';
-  for(let i=1;i<=j.qty;i++){const m=toMono(render(j,i,cfg.width));x+=`<image width="${m.W}" height="${m.H}" color="color_1" mode="mono">${m.b64}</image><feed line="1"/><cut type="${cfg.cut||"full_cut_feed"}"/>`}
+function eposXML(o){let x='<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">';const total=totalOf(o);let k=0;
+  for(const j of o.items)for(let i=1;i<=(j.qty||1);i++){k++;const m=toMono(render(o,j,k,total,cfg.width));x+=`<image width="${m.W}" height="${m.H}" color="color_1" mode="mono">${m.b64}</image><feed line="1"/><cut type="${cfg.cut||"full_cut_feed"}"/>`}
   return x+"</epos-print>"}
 async function sendDirect(xml){
   if(!cfg.ip)throw new Error("Chưa nhập IP máy in (bấm ⚙︎ Máy in)");
@@ -241,20 +264,21 @@ function sendApp(xml){const back=location.origin+location.pathname.replace(/[^/]
   const u="tmprintassistant://tmprintassistant.epson.com/print?ver=1&data-type=eposprintxml&reselect=yes&success="+encodeURIComponent(back)+"&data="+encodeURIComponent(xml);
   location.href=u}
 async function doPrint(j,isTest){
-  if(!isTest&&!j.name&&!j.drink){msg("Nhập tên khách hoặc chọn món trước","err");return}
+  j=normOrder(j);
+  if(!j.items.length){msg("Chọn món trước","err");return}
   try{await document.fonts.ready}catch(e){}
   const xml=eposXML(j);
   if(cfg.mode==="app"){addHist(j);if(!isTest){bumpOrder(j);try{sessionStorage.setItem("sgly_reset","1")}catch(e){}}sendApp(xml);return}
   msg("Đang in…");$("print").disabled=true;
-  try{await sendDirect(xml);msg(isTest?"In thử xong ✓":`Đã in ${j.qty} tem ✓`,"ok");if(!isTest){addHist(j);if(P().autoOrder){bumpOrder(j);resetForm()}}}
+  try{await sendDirect(xml);msg(isTest?"In thử xong ✓":`Đã in ${totalOf(j)} tem ✓`,"ok");if(!isTest){addHist(j);if(P().autoOrder){bumpOrder(j);resetForm()}}}
   catch(e){msg(e.message,"err")}
   finally{$("print").disabled=false}
 }
-$("print").onclick=()=>doPrint(current(),false);
+$("print").onclick=()=>doPrint(orderNow(),false);
 
 /* ---------- lịch sử in lại ---------- */
 function addHist(j){const h=LS.get("hist",[]);h.unshift(Object.assign({t:Date.now()},j));LS.set("hist",h.slice(0,15));renderHist()}
-function renderHist(){const h=LS.get("hist",[]);$("hist").innerHTML=h.length?h.map((j,i)=>`<div class="it"><span><b>${esc(j.name||"—")}</b> · ${esc(j.drink||"")}${j.qty>1?" ×"+j.qty:""}<br><small style="color:#888">${new Date(j.t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</small></span><button type="button" data-i="${i}">In lại</button></div>`).join(""):'<small class="h">Chưa in ly nào trên máy này.</small>'}
+function renderHist(){const h=LS.get("hist",[]);$("hist").innerHTML=h.length?h.map(normOrder).map((j,i)=>`<div class="it"><span><b>${j.order?"#"+esc(j.order)+" ":""}${esc(j.name||"—")}</b> · ${esc(j.items.map(x=>(x.qty>1?x.qty+"× ":"")+x.drink).join(", "))}<br><small style="color:#888">${new Date(j.t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</small></span><button type="button" data-i="${i}">In lại</button></div>`).join(""):'<small class="h">Chưa in ly nào trên máy này.</small>'}
 $("hist").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;const j=LS.get("hist",[])[+b.dataset.i];if(j)doPrint(j,false)});
 
 /* ---------- cài đặt ---------- */
@@ -270,7 +294,7 @@ $("paper").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.width
 function readSet(){cfg.ip=$("ip").value.trim().replace(/^https?:\/\//,"").replace(/\/.*$/,"");LS.set("cfg",cfg);const dl=$("drinkList").value.split("\n").map(s=>s.trim()).filter(Boolean);drinks=dl.length?dl:P().drinks;LS.set("drinks_"+cfg.preset,drinks);const no=parseInt($("nextOrd").value,10);if(no>0){LS.set("nextOrd",no);if(P().autoOrder)$("order").value=no}}
 $("save").onclick=()=>{readSet();$("dlg").close();renderDrinks();draw();msg(cfg.ip||cfg.mode==="app"?"Đã lưu cài đặt máy in":"Nhớ nhập IP máy in","")};
 $("cert").onclick=()=>{readSet();if(!cfg.ip){alert("Nhập IP máy in trước");return}window.open("https://"+cfg.ip+"/","_blank")};
-$("test").onclick=()=>{readSet();doPrint({name:"In thử",drink:"Salted Cream Coffee",temp:"Đá",size:"M",milk:"Oat",sugar:"50%",ice:"Ít đá",note:"Máy in chạy ngon",order:"1",qty:1},true)};
+$("test").onclick=()=>{readSet();doPrint({name:"In thử",order:"1",items:[{drink:"Salted Cream Coffee",milk:"Oat milk",ice:"Ít đá",note:"Máy in chạy ngon",qty:1}]},true)};
 
 function msg(t,k){const m=$("msg");m.textContent=t;m.className=k||""}
 try{const t=+localStorage.getItem("sgly_printedOk")||0;if(Date.now()-t<60000){msg("Đã in xong ✓","ok")}localStorage.removeItem("sgly_printedOk")}catch(e){}
