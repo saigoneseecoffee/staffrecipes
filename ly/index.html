@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saigonesee Tên Ly</title>
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tên Ly">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800&display=swap">
+<style>
+:root{--y:#FFC20E;--k:#111;--bg:#faf7f0;--line:#e3ddcf;--mut:#6b655a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--k);font-family:"Be Vietnam Pro",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{background:var(--k);color:var(--y);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+header b{font-weight:800;letter-spacing:.06em}
+header button{background:none;border:1px solid #444;color:var(--y);border-radius:10px;padding:6px 10px;font:inherit;font-size:14px}
+main{max-width:560px;margin:0 auto;padding:14px 14px 140px}
+label.l{display:block;font-size:13px;font-weight:700;color:var(--mut);margin:14px 2px 6px;text-transform:uppercase;letter-spacing:.04em}
+input[type=text],input[type=number],textarea{width:100%;font:inherit;font-size:20px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--k)}
+input:focus,textarea:focus{outline:none;border-color:var(--k)}
+#name{font-size:28px;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:16px;font-weight:600;color:var(--k)}
+.chip[aria-pressed=true]{background:var(--k);border-color:var(--k);color:var(--y)}
+.chip.add{border-style:dashed;color:var(--mut)}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.cnt{display:flex;align-items:center;gap:8px}
+.cnt button{width:48px;height:48px;border-radius:14px;border:2px solid var(--line);background:#fff;font-size:24px;font-weight:800}
+.cnt input{text-align:center;font-weight:800}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:10px}
+.btn{border:0;border-radius:16px;padding:16px;font:inherit;font-size:19px;font-weight:800}
+.btn.p{background:var(--k);color:var(--y);flex:1}
+.btn.s{background:#eee8da;color:var(--k)}
+#msg{max-width:560px;margin:8px auto 0;font-size:14px;min-height:18px;text-align:center}
+#msg.ok{color:#18794e}#msg.err{color:#b42318}
+.prev{margin-top:18px;background:#fff;border:1px dashed #bbb;border-radius:12px;padding:10px;text-align:center}
+.prev canvas{max-width:100%;height:auto;image-rendering:pixelated;border:1px solid #eee}
+.hist{margin-top:18px}
+.hist .it{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:15px}
+.hist .it button{border:0;background:var(--y);border-radius:10px;padding:8px 12px;font:inherit;font-weight:700}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dl{padding:18px}
+.dl h2{margin:0 0 6px;font-size:20px}
+.dl p{font-size:14px;color:var(--mut);line-height:1.45;margin:6px 0}
+.dl .acts{display:flex;gap:10px;margin-top:16px}
+.dl ol{font-size:14px;line-height:1.5;padding-left:20px;color:#333}
+.seg{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:10px;font:inherit;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--k);color:var(--y)}
+small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<header><b>SAIGONESEE · TÊN LY</b><button id="setBtn" type="button">⚙︎ Máy in</button></header>
+<main>
+  <label class="l" for="name">Tên khách</label>
+  <input id="name" type="text" autocomplete="off" autocapitalize="words" placeholder="VD: Linh">
+
+  <label class="l">Món</label>
+  <div class="chips" id="drinks"></div>
+  <input id="drink" type="text" autocomplete="off" placeholder="Hoặc gõ tên món" style="margin-top:8px">
+
+  <label class="l">Nóng / Đá</label>
+  <div class="chips" data-g="temp"></div>
+  <label class="l">Size</label>
+  <div class="chips" data-g="size"></div>
+  <label class="l">Sữa</label>
+  <div class="chips" data-g="milk"></div>
+  <label class="l">Đường</label>
+  <div class="chips" data-g="sugar"></div>
+  <label class="l">Đá</label>
+  <div class="chips" data-g="ice"></div>
+
+  <label class="l" for="note">Ghi chú</label>
+  <input id="note" type="text" autocomplete="off" placeholder="VD: thêm shot, ít ngọt, extra boba…">
+
+  <div class="row">
+    <div><label class="l" for="order">Số order</label><input id="order" type="text" inputmode="numeric" autocomplete="off" placeholder="#"></div>
+    <div><label class="l">Số ly</label><div class="cnt"><button type="button" id="minus">−</button><input id="qty" type="number" min="1" max="20" value="1"><button type="button" id="plus">+</button></div></div>
+  </div>
+
+  <div class="prev"><canvas id="cv" width="576" height="300"></canvas><small class="h">Xem trước tem (đen trắng, đúng như máy in)</small></div>
+
+  <div class="hist"><label class="l">Vừa in</label><div id="hist"></div></div>
+</main>
+
+<div class="bar"><div class="in">
+  <button class="btn s" id="clear" type="button">Xoá</button>
+  <button class="btn p" id="print" type="button">🖨 In tên ly</button>
+</div><div id="msg"></div></div>
+
+<dialog id="dlg"><div class="dl">
+  <h2>Cài máy in Epson</h2>
+  <p>Máy Epson TM-m30III (model M381B). Điện thoại phải cùng mạng Wi-Fi với máy in.</p>
+  <label class="l" for="ip">Địa chỉ IP máy in</label>
+  <input id="ip" type="text" inputmode="decimal" autocomplete="off" placeholder="VD: 192.168.1.50">
+  <small class="h">Xem IP: tắt máy in, giữ nút Feed rồi bật lại, máy in ra tờ trạng thái có dòng IP Address.</small>
+  <label class="l">Cách gửi lệnh in</label>
+  <div class="seg" id="mode"><button type="button" data-v="https">HTTPS (khuyên dùng)</button><button type="button" data-v="http">HTTP</button><button type="button" data-v="app">App Epson</button></div>
+  <small class="h" id="modeHelp"></small>
+  <label class="l">Khổ giấy</label>
+  <div class="seg" id="paper"><button type="button" data-v="576">80 mm</button><button type="button" data-v="384">58 mm</button></div>
+  <label class="l">Danh sách món (mỗi dòng 1 món)</label>
+  <textarea id="drinkList" rows="6" style="font-size:16px"></textarea>
+  <div class="acts">
+    <button class="btn s" id="cert" type="button" style="flex:1">Mở trang máy in</button>
+    <button class="btn s" id="test" type="button" style="flex:1">In thử</button>
+  </div>
+  <ol>
+    <li>Lần đầu trên mỗi điện thoại: bấm <b>Mở trang máy in</b>. Trình duyệt báo "không an toàn" → chọn <b>Nâng cao → Vẫn tiếp tục</b> (Safari: <b>Hiển thị chi tiết → truy cập trang web</b>). Đó là chứng chỉ riêng của máy in, bình thường.</li>
+    <li>Quay lại đây, bấm <b>In thử</b>. Chrome có hỏi cho phép truy cập mạng nội bộ thì bấm <b>Cho phép</b>.</li>
+    <li>Nếu vẫn không in được: chọn <b>App Epson</b>, cài app <b>Epson TM Print Assistant</b> (miễn phí), app sẽ tự tìm máy in.</li>
+  </ol>
+  <div class="acts"><button class="btn p" id="save" type="button">Lưu</button></div>
+</div></dialog>
+
+<script>
+const APPV="2026-12-14a";
+const $=id=>document.getElementById(id);
+const LS={get(k,d){try{const v=localStorage.getItem("sgly_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sgly_"+k,JSON.stringify(v))}catch(e){}}};
+const DEFAULT_DRINKS=["Salted Cream Coffee","Coconut Coffee","Vietnamese Coffee","Cà Phê Đen","Cà Phê Trứng","Tiramisu Latte","Matcha Latte","Coconut Matcha Cloud","Jasmine Milk Tea","Milk Tea Boba","Strawberry Lemonade","Biscoff Latte"];
+const GROUPS={
+  temp:["Đá","Nóng"],
+  size:["S","M","L"],
+  milk:["Whole","Oat","Soy","Almond","Skim","Half & Half"],
+  sugar:["0%","25%","50%","75%","100%"],
+  ice:["Không đá","Ít đá","Đá vừa","Nhiều đá"]
+};
+const cfg=Object.assign({ip:"",mode:"https",width:576},LS.get("cfg",{}));
+let drinks=LS.get("drinks",DEFAULT_DRINKS);
+const sel={drink:"",temp:"",size:"",milk:"",sugar:"",ice:""};
+
+function chipHTML(v,on){return `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${on}">${esc(v)}</button>`}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderDrinks(){$("drinks").innerHTML=drinks.map(d=>chipHTML(d,sel.drink===d)).join("")}
+function renderGroups(){document.querySelectorAll("[data-g]").forEach(el=>{const g=el.dataset.g;el.innerHTML=GROUPS[g].map(v=>chipHTML(v,sel[g]===v)).join("")})}
+$("drinks").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const v=b.dataset.v;sel.drink=sel.drink===v?"":v;$("drink").value=sel.drink;renderDrinks();draw()});
+$("drink").addEventListener("input",e=>{sel.drink=e.target.value.trim();renderDrinks();draw()});
+document.querySelectorAll("[data-g]").forEach(el=>el.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const g=el.dataset.g,v=b.dataset.v;sel[g]=sel[g]===v?"":v;renderGroups();draw()}));
+["name","note","order"].forEach(id=>$(id).addEventListener("input",draw));
+$("qty").addEventListener("input",draw);
+$("minus").onclick=()=>{$("qty").value=Math.max(1,(+$("qty").value||1)-1);draw()};
+$("plus").onclick=()=>{$("qty").value=Math.min(20,(+$("qty").value||1)+1);draw()};
+$("clear").onclick=()=>{["name","note","order","drink"].forEach(id=>$(id).value="");Object.keys(sel).forEach(k=>sel[k]="");$("qty").value=1;renderDrinks();renderGroups();draw();msg("");$("name").focus()};
+
+function current(){return{name:$("name").value.trim(),drink:($("drink").value.trim()||sel.drink),temp:sel.temp,size:sel.size,milk:sel.milk,sugar:sel.sugar,ice:sel.ice,note:$("note").value.trim(),order:$("order").value.trim(),qty:Math.max(1,Math.min(20,+$("qty").value||1))}}
+
+/* ---------- vẽ tem ---------- */
+const FONT='"Be Vietnam Pro", system-ui, sans-serif';
+function wrap(ctx,text,maxW){const words=String(text).split(/\s+/).filter(Boolean),lines=[];let cur="";for(const w of words){const t=cur?cur+" "+w:w;if(ctx.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=w}}if(cur)lines.push(cur);return lines}
+function fitLines(ctx,text,maxW,maxSize,minSize,maxLines,weight){for(let s=maxSize;s>=minSize;s-=2){ctx.font=`${weight} ${s}px ${FONT}`;const ls=wrap(ctx,text,maxW);if(ls.length<=maxLines&&ls.every(l=>ctx.measureText(l).width<=maxW))return{size:s,lines:ls}}ctx.font=`${weight} ${minSize}px ${FONT}`;return{size:minSize,lines:wrap(ctx,text,maxW)}}
+function render(j,idx,W){
+  const pad=W>400?14:8, inner=W-pad*2, sc=W/576;
+  const cv=document.createElement("canvas");cv.width=W;cv.height=1400;const c=cv.getContext("2d");
+  c.fillStyle="#fff";c.fillRect(0,0,W,cv.height);c.fillStyle="#000";c.textBaseline="top";
+  let y=6;
+  // dòng đầu: SAIGONESEE + giờ + ly x/n
+  c.font=`800 ${Math.round(30*sc)}px ${FONT}`;c.fillText("SAIGONESEE",pad,y);
+  const now=new Date(),tm=now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  const right=[j.order?("#"+j.order.replace(/^#/,"")):"",tm].filter(Boolean).join("  ");
+  c.font=`700 ${Math.round(26*sc)}px ${FONT}`;c.textAlign="right";c.fillText(right,W-pad,y+3);c.textAlign="left";
+  y+=Math.round(42*sc);
+  c.fillRect(pad,y,inner,3);y+=Math.round(12*sc);
+  // ly x/n (ô đen bên phải) + tên khách
+  let nameW=inner;
+  if(j.qty>1){const t=`${idx}/${j.qty}`;c.font=`800 ${Math.round(40*sc)}px ${FONT}`;const bw=c.measureText(t).width+24*sc,bh=56*sc;c.fillRect(W-pad-bw,y,bw,bh);c.fillStyle="#fff";c.textAlign="center";c.fillText(t,W-pad-bw/2,y+8*sc);c.textAlign="left";c.fillStyle="#000";nameW=inner-bw-12*sc}
+  const nm=j.name||"—";
+  const f=fitLines(c,nm.toUpperCase(),nameW,Math.round(112*sc),Math.round(44*sc),2,800);
+  for(const l of f.lines){c.font=`800 ${f.size}px ${FONT}`;c.fillText(l,pad,y);y+=Math.round(f.size*1.08)}
+  y+=Math.round(6*sc);
+  // tên món
+  if(j.drink){const d=fitLines(c,j.drink,inner,Math.round(52*sc),Math.round(32*sc),3,700);for(const l of d.lines){c.font=`700 ${d.size}px ${FONT}`;c.fillText(l,pad,y);y+=Math.round(d.size*1.15)}}
+  // tuỳ chọn
+  const opts=[j.temp,j.size&&("Size "+j.size),j.milk&&(j.milk+" milk"),j.sugar&&(j.sugar+" đường"),j.ice].filter(Boolean).join(" · ");
+  if(opts){c.font=`600 ${Math.round(32*sc)}px ${FONT}`;for(const l of wrap(c,opts,inner)){c.fillText(l,pad,y);y+=Math.round(40*sc)}}
+  // ghi chú: ô viền đậm
+  if(j.note){y+=Math.round(6*sc);c.font=`700 ${Math.round(32*sc)}px ${FONT}`;const ls=wrap(c,"★ "+j.note,inner-24*sc),h=ls.length*40*sc+16*sc;c.lineWidth=4;c.strokeRect(pad+2,y,inner-4,h);let yy=y+8*sc;for(const l of ls){c.fillText(l,pad+12*sc,yy);yy+=40*sc}y+=h}
+  y+=Math.round(14*sc);
+  const out=document.createElement("canvas");out.width=W;out.height=Math.ceil(y);out.getContext("2d").drawImage(cv,0,0);
+  return out;
+}
+function toMono(cv){const W=cv.width,H=cv.height,d=cv.getContext("2d").getImageData(0,0,W,H).data,bpr=Math.ceil(W/8),buf=new Uint8Array(bpr*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,l=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];if(l<150)buf[y*bpr+(x>>3)]|=0x80>>(x&7)}
+  // ghi lại vào canvas để xem trước đúng như in
+  const ctx=cv.getContext("2d"),img=ctx.createImageData(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const on=buf[y*bpr+(x>>3)]&(0x80>>(x&7)),i=(y*W+x)*4,v=on?0:255;img.data[i]=img.data[i+1]=img.data[i+2]=v;img.data[i+3]=255}ctx.putImageData(img,0,0);
+  let s="";for(let i=0;i<buf.length;i+=8192)s+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));return{W,H,b64:btoa(s)}}
+function draw(){const j=current(),cv=render(j,1,cfg.width);toMono(cv);const p=$("cv");p.width=cv.width;p.height=cv.height;p.getContext("2d").drawImage(cv,0,0)}
+
+/* ---------- gửi lệnh in (Epson ePOS-Print XML) ---------- */
+function eposXML(j){let x='<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">';
+  for(let i=1;i<=j.qty;i++){const m=toMono(render(j,i,cfg.width));x+=`<image width="${m.W}" height="${m.H}" color="color_1" mode="mono">${m.b64}</image><feed line="1"/><cut type="feed"/>`}
+  return x+"</epos-print>"}
+async function sendDirect(xml){
+  if(!cfg.ip)throw new Error("Chưa nhập IP máy in (bấm ⚙︎ Máy in)");
+  const proto=cfg.mode==="http"?"http":"https";
+  const url=`${proto}://${cfg.ip}/cgi-bin/epos/service.cgi?devid=local_printer&timeout=15000`;
+  const body='<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'+xml+'</s:Body></s:Envelope>';
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),20000);
+  let r;try{r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/xml; charset=utf-8","If-Modified-Since":"Thu, 01 Jan 1970 00:00:00 GMT","SOAPAction":'""'},body,signal:ctl.signal,targetAddressSpace:"local"})}
+  catch(e){throw new Error(proto==="https"?"Không nối được máy in. Bấm ⚙︎ Máy in → Mở trang máy in, chấp nhận chứng chỉ rồi thử lại.":"Không nối được máy in qua HTTP (trang đang chạy HTTPS nên trình duyệt có thể chặn). Chọn HTTPS.")}
+  finally{clearTimeout(t)}
+  const txt=await r.text();const ok=/success="true"/.test(txt);
+  if(!ok){const code=(txt.match(/code="([^"]*)"/)||[])[1]||("HTTP "+r.status);throw new Error(errText(code))}
+}
+function errText(c){return({EPTR_COVER_OPEN:"Nắp máy in đang mở",EPTR_REC_EMPTY:"Hết giấy",EX_TIMEOUT:"Máy in không trả lời kịp",DeviceNotFound:"Không thấy máy in (devid local_printer)",EPTR_AUTOCUTTER:"Lỗi dao cắt",SchemaError:"Lệnh in sai định dạng",PrintSystemError:"Máy in lỗi"}[c]||("Máy in báo lỗi: "+c))}
+function sendApp(xml){const back=location.href.split("#")[0];
+  const u="tmprintassistant://tmprintassistant.epson.com/print?ver=1&data-type=eposprintxml&reselect=yes&success="+encodeURIComponent(back+"#ok")+"&data="+encodeURIComponent(xml);
+  location.href=u}
+async function doPrint(j,isTest){
+  if(!isTest&&!j.name&&!j.drink){msg("Nhập tên khách hoặc chọn món trước","err");return}
+  try{await document.fonts.ready}catch(e){}
+  const xml=eposXML(j);
+  if(cfg.mode==="app"){sendApp(xml);addHist(j);return}
+  msg("Đang in…");$("print").disabled=true;
+  try{await sendDirect(xml);msg(isTest?"In thử xong ✓":`Đã in ${j.qty} tem ✓`,"ok");if(!isTest)addHist(j)}
+  catch(e){msg(e.message,"err")}
+  finally{$("print").disabled=false}
+}
+$("print").onclick=()=>doPrint(current(),false);
+
+/* ---------- lịch sử in lại ---------- */
+function addHist(j){const h=LS.get("hist",[]);h.unshift(Object.assign({t:Date.now()},j));LS.set("hist",h.slice(0,15));renderHist()}
+function renderHist(){const h=LS.get("hist",[]);$("hist").innerHTML=h.length?h.map((j,i)=>`<div class="it"><span><b>${esc(j.name||"—")}</b> · ${esc(j.drink||"")}${j.qty>1?" ×"+j.qty:""}<br><small style="color:#888">${new Date(j.t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</small></span><button type="button" data-i="${i}">In lại</button></div>`).join(""):'<small class="h">Chưa in ly nào trên máy này.</small>'}
+$("hist").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;const j=LS.get("hist",[])[+b.dataset.i];if(j)doPrint(j,false)});
+
+/* ---------- cài đặt ---------- */
+function segSet(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(v))))}
+const HELP={https:"Điện thoại gửi thẳng tới máy in qua Wi-Fi. Cần chấp nhận chứng chỉ máy in 1 lần (nút Mở trang máy in).",http:"Chỉ dùng nếu HTTPS không chạy. Nhiều trình duyệt chặn cách này.",app:"Gửi tem qua app Epson TM Print Assistant (cài từ App Store / Google Play). Mỗi lần in sẽ mở app rồi quay lại."};
+function openSet(){$("ip").value=cfg.ip;segSet("mode",cfg.mode);segSet("paper",cfg.width);$("modeHelp").textContent=HELP[cfg.mode];$("drinkList").value=drinks.join("\n");$("dlg").showModal()}
+$("setBtn").onclick=openSet;
+$("mode").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.mode=b.dataset.v;segSet("mode",cfg.mode);$("modeHelp").textContent=HELP[cfg.mode]};
+$("paper").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.width=+b.dataset.v;segSet("paper",cfg.width)};
+function readSet(){cfg.ip=$("ip").value.trim().replace(/^https?:\/\//,"").replace(/\/.*$/,"");LS.set("cfg",cfg);const dl=$("drinkList").value.split("\n").map(s=>s.trim()).filter(Boolean);drinks=dl.length?dl:DEFAULT_DRINKS;LS.set("drinks",drinks)}
+$("save").onclick=()=>{readSet();$("dlg").close();renderDrinks();draw();msg(cfg.ip||cfg.mode==="app"?"Đã lưu cài đặt máy in":"Nhớ nhập IP máy in","")};
+$("cert").onclick=()=>{readSet();if(!cfg.ip){alert("Nhập IP máy in trước");return}window.open("https://"+cfg.ip+"/","_blank")};
+$("test").onclick=()=>{readSet();doPrint({name:"In thử",drink:"Salted Cream Coffee",temp:"Đá",size:"M",milk:"Oat",sugar:"50%",ice:"Ít đá",note:"Máy in chạy ngon",order:"1",qty:1},true)};
+
+function msg(t,k){const m=$("msg");m.textContent=t;m.className=k||""}
+if(location.hash==="#ok"){msg("Đã gửi tem sang app Epson ✓","ok");history.replaceState(null,"",location.pathname+location.search)}
+renderDrinks();renderGroups();renderHist();
+(document.fonts?document.fonts.ready:Promise.resolve()).then(draw);draw();
+if(!cfg.ip&&cfg.mode!=="app")setTimeout(openSet,400);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
