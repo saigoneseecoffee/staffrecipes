@@ -132,11 +132,11 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
 </div></dialog>
 
 <script>
-const APPV="2026-12-14e";
+const APPV="2026-12-14f";
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem("sgly_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sgly_"+k,JSON.stringify(v))}catch(e){}}};
 const PRESETS={
-  tet:{hdr:"SAIGONESEE · TẾT IN BOSTON",autoOrder:true,
+  tet:{hdr:"SAIGONESEE · TẾT IN BOSTON",temTitle:"SAIGONESEE × TẾT IN BOSTON 2027",autoOrder:true,
     drinks:["Salted Cream Coffee","Biscoff Coffee","Vietnamese Coffee","Strawberry Matcha","Biscoff Matcha","Citron Jasmine Tea"],
     groups:{milk:["Whole milk","Oat milk"],sugar:["Đường bình thường","Ít đường","Thêm đường"],ice:["Đá bình thường","Ít đá"]},
     defaults:{milk:"Whole milk",sugar:"Đường bình thường",ice:"Đá bình thường"}},
@@ -182,10 +182,15 @@ function render(j,idx,W){
   const cv=document.createElement("canvas");cv.width=W;cv.height=1400;const c=cv.getContext("2d");
   c.fillStyle="#fff";c.fillRect(0,0,W,cv.height);c.fillStyle="#000";c.textBaseline="top";
   let y=6;
-  // dòng đầu: SAIGONESEE + giờ + ly x/n
-  c.font=`800 ${Math.round(30*sc)}px ${FONT}`;c.fillText("SAIGONESEE",pad,y);
+  const ev=P().temTitle;
+  if(ev){// dải đen tên sự kiện
+    const bh=Math.round(50*sc);c.fillRect(pad,y,inner,bh);c.fillStyle="#fff";c.textAlign="center";
+    let fs=Math.round(30*sc);c.font=`800 ${fs}px ${FONT}`;while(c.measureText(ev).width>inner-20&&fs>14){fs-=1;c.font=`800 ${fs}px ${FONT}`}
+    c.fillText(ev,W/2,y+(bh-fs)/2-1);c.textAlign="left";c.fillStyle="#000";y+=bh+Math.round(8*sc)}
+  // dòng đầu: SAIGONESEE (hoặc số order ở sự kiện) + giờ
+  c.font=`800 ${Math.round(30*sc)}px ${FONT}`;c.fillText(ev?(j.order?"ORDER #"+j.order.replace(/^#/,""):""):"SAIGONESEE",pad,y);
   const now=new Date(),tm=now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
-  const right=[j.order?("#"+j.order.replace(/^#/,"")):"",tm].filter(Boolean).join("  ");
+  const right=ev?tm:[j.order?("#"+j.order.replace(/^#/,"")):"",tm].filter(Boolean).join("  ");
   c.font=`700 ${Math.round(26*sc)}px ${FONT}`;c.textAlign="right";c.fillText(right,W-pad,y+3);c.textAlign="left";
   y+=Math.round(42*sc);
   c.fillRect(pad,y,inner,3);y+=Math.round(12*sc);
