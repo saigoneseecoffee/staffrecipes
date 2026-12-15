@@ -272,6 +272,17 @@ $("sz").innerHTML=SIZES.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join(
 $("sz").value=store.get("size2","shop");if(!$("sz").value)$("sz").value="shop";
 $("by").value=store.get("by","");
 $("pt").value=localISO(new Date());
+// Giờ prep: tự theo giờ hiện tại, trừ khi nhân viên sửa tay
+let ptManual=false;
+$("pt").addEventListener("input",()=>{ptManual=true});
+function syncPT(){if(ptManual)return;$("pt").value=localISO(new Date());try{renderPreview()}catch(e){}}
+setInterval(syncPT,30000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncPT()});
+function ensurePT(){
+  if(!ptManual||!$("pt").value){$("pt").value=localISO(new Date());ptManual=false;return}
+  const t=new Date($("pt").value),age=(Date.now()-t)/60000;
+  if(age>30&&!confirm(`Giờ prep đang ghi: ${fmt(t)} ${tm(t)} (cách đây ${Math.round(age)} phút).\n\nOK = in với giờ đã ghi\nHuỷ = đổi sang giờ hiện tại rồi in`)){$("pt").value=localISO(new Date());ptManual=false}
+}
 
 function renderTabs(){
   const cats=["All",...new Set(items.map(i=>i[5]))];
@@ -311,7 +322,7 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)
 $("grid").addEventListener("click",e=>{const b=e.target.closest(".it");if(!b)return;quick=null;sel=+b.dataset.i;store.set("sel",sel);renderGrid();renderPreview();if(innerWidth<820)$("stage").scrollIntoView({behavior:"smooth",block:"center"})});
 $("q").addEventListener("input",renderGrid);
 ["pt","qty","sz","by"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="sz")store.set("size2",$("sz").value);if(id==="by")store.set("by",$("by").value.trim().toUpperCase());renderPreview()}));
-$("now").addEventListener("click",()=>{$("pt").value=localISO(new Date());renderPreview()});
+$("now").addEventListener("click",()=>{ptManual=false;$("pt").value=localISO(new Date());renderPreview()});
 
 $("eSave").addEventListener("click",()=>{
   const en=$("eEn").value.trim(),n=parseInt($("eN").value,10);
@@ -424,6 +435,7 @@ const st=m=>{$("st").textContent=m};
 function bpHelp(e){st(e&&e.message==="noprinter"?"Browser Print chạy rồi nhưng chưa chọn máy in mặc định: mở Browser Print > Settings > chọn ZD411.":"Không kết nối được Zebra Browser Print. Mở app Browser Print trên máy tính này (iPad không dùng được), rồi bấm lại. Lần đầu nó sẽ hỏi cho phép trang này: chọn Yes.")}
 $("test").addEventListener("click",async()=>{st("Đang tìm máy in…");try{const d=await zebraDevice();st("✓ Thấy máy in: "+(d.name||"Zebra")+" ("+(d.connection||"")+")")}catch(e){bpHelp(e)}});
 $("print").addEventListener("click",async()=>{
+  ensurePT();renderPreview();
   const c=Math.max(1,Math.min(50,parseInt($("cp").value,10)||1));
   const log=()=>{const h=store.get("hist",[]).filter(x=>Date.now()-x.t<3*864e5);h.push({n:cur()[0],c,by:$("by").value.trim().toUpperCase(),t:Date.now()});store.set("hist",h);renderHist()};
   if($("via").value==="send"){const j=makeJob();if(await sendJob(j))log();return}
@@ -578,7 +590,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-12a";
+const APPV="2026-12-15a";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
@@ -624,7 +636,7 @@ $("qGo").addEventListener("click",()=>{
   quick=[name,"",String(n),$("qU").value,$("qS").value,"Khác"];
   if($("qSave").checked){if(shared){pushItem(quick.slice()).then(ok=>{if(!ok)$("qMsg").textContent+=" · Chưa lưu được vào danh sách chung (mất mạng)"})}else{const i=items.findIndex(x=>x[0].toLowerCase()===name.toLowerCase());if(i>=0)items[i]=quick.slice();else items.push(quick.slice());store.set("items",items);renderTabs();renderGrid()}}
   $("by").value=by;store.set("by",by);$("cp").value=String(Math.max(1,Math.min(50,parseInt($("qC").value,10)||1)));
-  $("pt").value=localISO(new Date());renderPreview();
+  ptManual=false;$("pt").value=localISO(new Date());renderPreview();
   const u=useBy(quick,new Date());$("qMsg").textContent="Hết hạn: "+DAYS[u.d.getDay()]+" "+fmt(u.d)+" "+(u.end?"cuối ngày":tm(u.d));
   $("print").click();
 });
