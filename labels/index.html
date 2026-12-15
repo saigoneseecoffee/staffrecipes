@@ -119,6 +119,10 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
 </section>
 <main>
 <section class="box">
+  <div id="destWrap" style="margin-bottom:12px"><div style="font-weight:800;margin-bottom:6px">🖨 In ra máy / Printer</div>
+    <div class="dseg" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" data-d="Quầy">☕ Quầy</button><button type="button" data-d="Bếp">🍳 Bếp</button></div>
+    <select id="dest" hidden><option value="Quầy">Quầy</option><option value="Bếp">Bếp</option></select>
+    <style>.dseg button{min-height:52px;font-size:18px;font-weight:800;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}.dseg button.on{background:var(--ink);color:var(--yel)}</style></div>
   <div class="qk">
     <style>.qk{background:var(--yel);border:2px solid var(--ink);border-radius:14px;padding:12px;margin-bottom:14px}.qk h2{margin:0 0 8px}.qk .row{margin-top:8px}.qk .r3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}@media(max-width:480px){.qk .r3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}.qk label.f{color:var(--ink)}.qk .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}.qk .chk input{width:22px;min-height:22px}</style>
     <h2>⚡ Nhập nhanh / Quick label</h2>
@@ -195,7 +199,6 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
   </div>
   <div class="row">
     <label class="f">Máy in / Printer<select id="dpi"><option value="8">Zebra ZD411 · 203 dpi</option><option value="12">Zebra ZD411 · 300 dpi</option></select></label>
-    <label class="f" id="destWrap">In ra máy / Printer<select id="dest"><option value="Quầy">Quầy (pha chế)</option><option value="Bếp">Bếp</option></select></label>
     <label class="f">Cách in / Print via<select id="via"><option value="send">📲 Gửi tới máy in tiệm (trạm in)</option><option value="usb">Tablet nối USB · in thẳng</option><option value="dlg">Tablet Android / hộp in Chrome</option><option value="share">Gửi ảnh tem sang app Zebra</option><option value="bp">Máy tính · Zebra Browser Print</option></select></label>
   </div>
   <div class="row">
@@ -730,7 +733,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15f";
+const APPV="2026-12-15g";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
@@ -753,7 +756,8 @@ $("conn").value=store.get("conn","usb");$("conn").addEventListener("change",()=>
 $("stName").value=store.get("stName","Quầy");$("pType").value=store.get("pType","zpl");if($("pType").value!=="zpl"&&$("sz").value==="shop"){$("sz").value="z21";store.set("size2","z21")}$("dest").value=store.get("dest","Quầy");
 $("stName").addEventListener("change",()=>{store.set("stName",$("stName").value);if(dev)lamp("lUsb",true,"Máy in "+$("stName").value+": "+(dev.productName||"máy in")+" đã kết nối")});
 $("pType").addEventListener("change",()=>{store.set("pType",$("pType").value);if($("pType").value!=="zpl"&&$("sz").value==="shop"){$("sz").value="z21";store.set("size2","z21");renderPreview()}});
-$("dest").addEventListener("change",()=>store.set("dest",$("dest").value));
+function paintDest(){document.querySelectorAll(".dseg button").forEach(b=>b.classList.toggle("on",b.dataset.d===$("dest").value))}
+document.querySelectorAll(".dseg button").forEach(b=>b.addEventListener("click",()=>{$("dest").value=b.dataset.d;store.set("dest",b.dataset.d);paintDest()}));paintDest();
 $("destWrap").hidden=!!store.get("station",0);
 $("useCodeGo").addEventListener("click",()=>{const c=$("useCode").value.trim().toLowerCase().replace(/[^a-z0-9]/g,"");if(c.length<8){$("useCode").value="";$("useCode").placeholder="Mã phải 10 ký tự";return}
   code=c;store.set("code",code);lastId="";store.set("lastId","");$("useCode").value="";$("qr").innerHTML="";drawQR();listen();renderPair()});
