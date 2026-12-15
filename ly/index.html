@@ -99,13 +99,15 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
 
 <dialog id="dlg"><div class="dl">
   <h2>Cài máy in Epson</h2>
-  <p>Máy Epson TM-m30III (model M381B). Điện thoại phải cùng mạng Wi-Fi với máy in.</p>
+  <p>Máy Epson TM-m30III (model M381B), bản Bluetooth.</p>
+  <label class="l">Cách nối máy in</label>
+  <div class="seg" id="mode"><button type="button" data-v="app">Bluetooth</button><button type="button" data-v="https">Wi-Fi</button><button type="button" data-v="http">Wi-Fi HTTP</button></div>
+  <small class="h" id="modeHelp"></small>
+  <div id="wifiBox">
   <label class="l" for="ip">Địa chỉ IP máy in</label>
   <input id="ip" type="text" inputmode="decimal" autocomplete="off" placeholder="VD: 192.168.1.50">
   <small class="h">Xem IP: tắt máy in, giữ nút Feed rồi bật lại, máy in ra tờ trạng thái có dòng IP Address.</small>
-  <label class="l">Cách gửi lệnh in</label>
-  <div class="seg" id="mode"><button type="button" data-v="https">HTTPS (khuyên dùng)</button><button type="button" data-v="http">HTTP</button><button type="button" data-v="app">App Epson</button></div>
-  <small class="h" id="modeHelp"></small>
+  </div>
   <label class="l">Khổ giấy</label>
   <div class="seg" id="paper"><button type="button" data-v="576">80 mm</button><button type="button" data-v="384">58 mm</button></div>
   <label class="l">Danh sách món (mỗi dòng 1 món)</label>
@@ -114,16 +116,22 @@ small.h{display:block;color:var(--mut);font-size:13px;margin-top:6px}
     <button class="btn s" id="cert" type="button" style="flex:1">Mở trang máy in</button>
     <button class="btn s" id="test" type="button" style="flex:1">In thử</button>
   </div>
-  <ol>
+  <ol id="btSteps">
+    <li>Cài app <b>Epson TM Print Assistant</b> (miễn phí, App Store / Google Play).</li>
+    <li>Ghép đôi máy in: nhấn nhanh nút <b>Feed</b> rồi nhấn giữ Feed tới khi máy in ra tờ giấy và đèn Bluetooth nhấp nháy (ghép được trong 1 phút). Trên điện thoại vào <b>Cài đặt → Bluetooth</b>, chọn <b>TM-m30III_…</b>.</li>
+    <li>Mở app TM Print Assistant, chọn máy in đó.</li>
+    <li>Quay lại đây bấm <b>In thử</b>. Mỗi lần in, trang mở app Epson để in rồi quay lại.</li>
+  </ol>
+  <ol id="wifiSteps">
     <li>Lần đầu trên mỗi điện thoại: bấm <b>Mở trang máy in</b>. Trình duyệt báo "không an toàn" → chọn <b>Nâng cao → Vẫn tiếp tục</b> (Safari: <b>Hiển thị chi tiết → truy cập trang web</b>). Đó là chứng chỉ riêng của máy in, bình thường.</li>
     <li>Quay lại đây, bấm <b>In thử</b>. Chrome có hỏi cho phép truy cập mạng nội bộ thì bấm <b>Cho phép</b>.</li>
-    <li>Nếu vẫn không in được: chọn <b>App Epson</b>, cài app <b>Epson TM Print Assistant</b> (miễn phí), app sẽ tự tìm máy in.</li>
+    <li>Nếu vẫn không in được: chọn <b>Bluetooth</b> (đi qua app Epson TM Print Assistant).</li>
   </ol>
   <div class="acts"><button class="btn p" id="save" type="button">Lưu</button></div>
 </div></dialog>
 
 <script>
-const APPV="2026-12-14a";
+const APPV="2026-12-14b";
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem("sgly_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sgly_"+k,JSON.stringify(v))}catch(e){}}};
 const DEFAULT_DRINKS=["Salted Cream Coffee","Coconut Coffee","Vietnamese Coffee","Cà Phê Đen","Cà Phê Trứng","Tiramisu Latte","Matcha Latte","Coconut Matcha Cloud","Jasmine Milk Tea","Milk Tea Boba","Strawberry Lemonade","Biscoff Latte"];
@@ -134,7 +142,8 @@ const GROUPS={
   sugar:["0%","25%","50%","75%","100%"],
   ice:["Không đá","Ít đá","Đá vừa","Nhiều đá"]
 };
-const cfg=Object.assign({ip:"",mode:"https",width:576},LS.get("cfg",{}));
+const cfg=Object.assign({ip:"",mode:"app",width:576},LS.get("cfg",{}));
+if(!cfg.v){cfg.mode="app";cfg.v=2}
 let drinks=LS.get("drinks",DEFAULT_DRINKS);
 const sel={drink:"",temp:"",size:"",milk:"",sugar:"",ice:""};
 
@@ -233,10 +242,11 @@ $("hist").addEventListener("click",e=>{const b=e.target.closest("button[data-i]"
 
 /* ---------- cài đặt ---------- */
 function segSet(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(v))))}
-const HELP={https:"Điện thoại gửi thẳng tới máy in qua Wi-Fi. Cần chấp nhận chứng chỉ máy in 1 lần (nút Mở trang máy in).",http:"Chỉ dùng nếu HTTPS không chạy. Nhiều trình duyệt chặn cách này.",app:"Gửi tem qua app Epson TM Print Assistant (cài từ App Store / Google Play). Mỗi lần in sẽ mở app rồi quay lại."};
-function openSet(){$("ip").value=cfg.ip;segSet("mode",cfg.mode);segSet("paper",cfg.width);$("modeHelp").textContent=HELP[cfg.mode];$("drinkList").value=drinks.join("\n");$("dlg").showModal()}
+const HELP={https:"Máy in có Wi-Fi: điện thoại gửi thẳng tới máy in. Cần chấp nhận chứng chỉ máy in 1 lần (nút Mở trang máy in).",http:"Chỉ dùng nếu Wi-Fi HTTPS không chạy. Nhiều trình duyệt chặn cách này.",app:"Máy in Bluetooth: tem gửi qua app Epson TM Print Assistant, app in qua Bluetooth."};
+function modeUI(){const w=cfg.mode!=="app";$("modeHelp").textContent=HELP[cfg.mode];$("wifiBox").style.display=w?"":"none";$("cert").style.display=w?"":"none";$("wifiSteps").style.display=w?"":"none";$("btSteps").style.display=w?"none":""}
+function openSet(){$("ip").value=cfg.ip;segSet("mode",cfg.mode);segSet("paper",cfg.width);modeUI();$("drinkList").value=drinks.join("\n");$("dlg").showModal()}
 $("setBtn").onclick=openSet;
-$("mode").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.mode=b.dataset.v;segSet("mode",cfg.mode);$("modeHelp").textContent=HELP[cfg.mode]};
+$("mode").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.mode=b.dataset.v;segSet("mode",cfg.mode);modeUI()};
 $("paper").onclick=e=>{const b=e.target.closest("button");if(!b)return;cfg.width=+b.dataset.v;segSet("paper",cfg.width)};
 function readSet(){cfg.ip=$("ip").value.trim().replace(/^https?:\/\//,"").replace(/\/.*$/,"");LS.set("cfg",cfg);const dl=$("drinkList").value.split("\n").map(s=>s.trim()).filter(Boolean);drinks=dl.length?dl:DEFAULT_DRINKS;LS.set("drinks",drinks)}
 $("save").onclick=()=>{readSet();$("dlg").close();renderDrinks();draw();msg(cfg.ip||cfg.mode==="app"?"Đã lưu cài đặt máy in":"Nhớ nhập IP máy in","")};
@@ -247,7 +257,7 @@ function msg(t,k){const m=$("msg");m.textContent=t;m.className=k||""}
 if(location.hash==="#ok"){msg("Đã gửi tem sang app Epson ✓","ok");history.replaceState(null,"",location.pathname+location.search)}
 renderDrinks();renderGroups();renderHist();
 (document.fonts?document.fonts.ready:Promise.resolve()).then(draw);draw();
-if(!cfg.ip&&cfg.mode!=="app")setTimeout(openSet,400);
+LS.set("cfg",cfg);if(!LS.get("seenSetup",false)){LS.set("seenSetup",true);setTimeout(openSet,400)}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
