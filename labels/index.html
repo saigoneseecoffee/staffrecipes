@@ -445,7 +445,7 @@ async function bp(path,opt){let err;for(const b of BP){try{const r=await fetch(b
 async function zebraDevice(){const r=await bp("/default?type=printer");const t=await r.text();if(!t||t==="null")throw new Error("noprinter");return JSON.parse(t)}
 const st=m=>{$("st").textContent=m};
 function bpHelp(e){st(e&&e.message==="noprinter"?"Browser Print chạy rồi nhưng chưa chọn máy in mặc định: mở Browser Print > Settings > chọn ZD411.":"Không kết nối được Zebra Browser Print. Mở app Browser Print trên máy tính này (iPad không dùng được), rồi bấm lại. Lần đầu nó sẽ hỏi cho phép trang này: chọn Yes.")}
-$("test").addEventListener("click",async()=>{st("Đang tìm máy in…");try{const d=await zebraDevice();st("✓ Thấy máy in: "+(d.name||"Zebra")+" ("+(d.connection||"")+")")}catch(e){bpHelp(e)}});
+$("test").addEventListener("click",async()=>{if($("via").value==="send"){ensurePT();const j=makeJob();j.c=1;if(await sendJob(j))st("✓ Đã gửi 1 tem thử tới máy "+j.dest+". Không ra tem thì xem tablet "+j.dest+": có đang mở Trạm in, đúng mã "+(code||"?")+" và đúng ô \"Trạm này là: "+j.dest+"\" không.");return}if($("via").value==="usb"){if(!dev){st("Tablet chưa kết nối máy in.");return}enqueue(makeJob());return}st("Đang tìm máy in…");try{const d=await zebraDevice();st("✓ Thấy máy in: "+(d.name||"Zebra")+" ("+(d.connection||"")+")")}catch(e){bpHelp(e)}});
 $("print").addEventListener("click",async()=>{
   ensurePT();renderPreview();
   const c=Math.max(1,Math.min(50,parseInt($("cp").value,10)||1));
@@ -736,7 +736,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-15l";
+const APPV="2026-12-17a";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
