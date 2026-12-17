@@ -5,13 +5,18 @@
 
 const TAB = 'Món';
 
-function doGet() {
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (p.action === 'jobs' && p.topic) return out_({ ok: true, now: Date.now(), jobs: readJobs_(p.topic, Number(p.since) || 0) });
   return out_({ ok: true, items: readItems_() });
 }
 
 function doPost(e) {
   let d = {};
   try { d = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) {}
+  if (d.action === 'job' && d.topic && d.job) {
+    return out_({ ok: true, id: pushJob_(String(d.topic), d.job) });
+  }
   if (d.action === 'log' && d.item) {
     logPrint_(d);
     return out_({ ok: true });
@@ -87,4 +92,24 @@ function logPrint_(d) {
 
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Hàng chờ tem (dự phòng khi ntfy.sh lỗi): điện thoại gửi tem vào đây, tablet Trạm In hỏi mỗi vài giây.
+function qKey_(topic) { return 'q_' + topic.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60); }
+function pushJob_(topic, job) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const c = CacheService.getScriptCache(), k = qKey_(topic), now = Date.now();
+    let q = []; try { q = JSON.parse(c.get(k) || '[]'); } catch (err) {}
+    q = q.filter(x => now - x.ts < 30 * 60e3).slice(-40);
+    const ts = Math.max(now, q.length ? q[q.length - 1].ts + 1 : 0);
+    q.push({ ts: ts, job: job });
+    c.put(k, JSON.stringify(q), 21600);
+    return ts;
+  } finally { lock.releaseLock(); }
+}
+function readJobs_(topic, since) {
+  let q = []; try { q = JSON.parse(CacheService.getScriptCache().get(qKey_(topic)) || '[]'); } catch (err) {}
+  return q.filter(x => x.ts > since);
 }

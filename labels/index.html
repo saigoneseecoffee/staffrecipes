@@ -507,14 +507,12 @@ async function sendJob(job){
   job.dest=$("dest").value||"Quầy";
   if(!code){st("Điện thoại chưa nối trạm in: quét mã QR trên tablet trước.");return false}
   st("Đang gửi tới máy in tiệm…");
-  let why="";
-  for(let k=0;k<2;k++){
-    try{const r=await fetch(RELAY+topic(),{method:"POST",body:JSON.stringify(job)});
-      if(r.ok){st("✓ Đã gửi "+job.c+" tem tới máy in "+job.dest+". Sẽ in trong vài giây.");return true}
-      why="HTTP "+r.status+(r.status===429?" (ntfy.sh báo gửi quá nhiều, bị giới hạn)":"")}
-    catch(e){why="mạng: "+(e.message||e)}
-    await new Promise(r=>setTimeout(r,1500))}
-  st("Gửi không được ("+why+"). Chụp dòng này gửi Bảo.");return false
+  job.jid=job.jid||(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
+  const body=JSON.stringify(job);
+  const viaNtfy=fetch(RELAY+topic(),{method:"POST",body}).then(r=>{if(!r.ok)throw new Error("ntfy HTTP "+r.status);return"ntfy"});
+  const viaG=fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"job",topic:topic(),job})}).then(r=>r.json()).then(d=>{if(!d||!d.ok||!d.id)throw new Error("Google chưa bật hàng chờ");return"Google"});
+  try{const by=await Promise.any([viaNtfy,viaG]);st("✓ Đã gửi "+job.c+" tem tới máy in "+job.dest+" (qua "+by+"). Sẽ in trong vài giây.");return true}
+  catch(e){const why=(e.errors||[e]).map(x=>x&&x.message||String(x)).join(" · ");st("Gửi không được ("+why+"). Chụp dòng này gửi Bảo.");return false}
 }
 // USB
 let dev=null,epOut=0,q=[],busy=false;
@@ -559,7 +557,21 @@ async function pump(){
 function enqueue(j){if(!j)return;if(j.kind==="cup"){if(!j.name)return;j.it=[String(j.name).slice(0,60),"Tem ly"+(j.to?" · "+String(j.to).slice(0,40):""),"0","h","",""]}else if(!Array.isArray(j.it)||!j.it[0])return;j.c=Math.max(1,Math.min(50,+j.c||1));j.li=addJob(`${j.kind==="cup"?"🥤 ":""}${j.it[0]} ×${j.c}${j.by?" · "+j.by:""}`);q.push(j);if(!dev)j.li.lastChild.textContent="chờ máy in";pump()}
 // relay listener
 let es=null,lastId=store.get("lastId",""),seen=new Set(store.get("seen",[]));
-function listen(){
+const jSeen=new Set(store.get("jSeen",[]));
+function takeJob(j){
+  if(!j||!store.get("station",0)||(j.dest||"Quầy")!==$("stName").value)return;
+  if(j.jid){if(jSeen.has(j.jid))return;jSeen.add(j.jid);store.set("jSeen",[...jSeen].slice(-200))}
+  if(Date.now()-(+j.t||0)>30*60e3){addJob((j.it&&j.it[0]||j.name||"Tem")+" (gửi quá 30 phút, bỏ qua)",false);return}
+  enqueue(j)}
+let gSince=0,gTimer=null,gFail=0;
+async function gPoll(){
+  clearTimeout(gTimer);
+  try{
+    const d=await (await fetch(API+"?action=jobs&topic="+encodeURIComponent(topic())+"&since="+gSince,{cache:"no-store"})).json();
+    if(d&&d.jobs){for(const x of d.jobs){gSince=Math.max(gSince,x.ts);takeJob(x.job)}gFail=0;lamp("lNet",true,"Nhận tem: đang chờ điện thoại gửi")}}
+  catch(e){if(++gFail>3)lamp("lNet",false,"Nhận tem: mất mạng, đang thử lại…")}
+  gTimer=setTimeout(gPoll,document.hidden?15000:4000)}
+function listen(){if(!gTimer)gPoll();
   if(es)es.close();
   es=new EventSource(RELAY+topic()+"/sse"+(lastId?"?since="+encodeURIComponent(lastId):""));
   es.onopen=()=>lamp("lNet",true,"Nhận tem: đang chờ điện thoại gửi");
@@ -567,10 +579,8 @@ function listen(){
     if(m.event!=="message"||seen.has(m.id))return;
     seen.add(m.id);lastId=m.id;store.set("lastId",lastId);store.set("seen",[...seen].slice(-200));
     let j;try{j=JSON.parse(m.message)}catch(x){return}
-    if(!store.get("station",0)||(j.dest||"Quầy")!==$("stName").value)return;
-    if(Date.now()-(+j.t||0)>30*60e3){addJob((j.it&&j.it[0]||"Tem")+" (gửi quá 30 phút, bỏ qua)",false);return}
-    enqueue(j)};
-  es.onerror=()=>{lamp("lNet",false,"Nhận tem: mất mạng, đang thử lại…");es.close();setTimeout(listen,4000)};
+    takeJob(j)};
+  es.onerror=()=>{es.close();setTimeout(listen,8000)};
 }
 let wl=null;async function wake(){try{wl=await navigator.wakeLock.request("screen");lamp("lWake",true,"Màn hình luôn sáng");wl.addEventListener("release",()=>lamp("lWake",null,"Giữ màn hình sáng: tắt"))}catch(e){lamp("lWake",false,"Không giữ được màn hình sáng: chỉnh Display > Screen timeout = Never")}}
 let qrLoaded=false;
@@ -742,7 +752,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-17b";
+const APPV="2026-12-17c";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
