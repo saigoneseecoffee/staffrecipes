@@ -507,8 +507,14 @@ async function sendJob(job){
   job.dest=$("dest").value||"Quầy";
   if(!code){st("Điện thoại chưa nối trạm in: quét mã QR trên tablet trước.");return false}
   st("Đang gửi tới máy in tiệm…");
-  try{const r=await fetch(RELAY+topic(),{method:"POST",body:JSON.stringify(job)});if(!r.ok)throw new Error(r.status);st("✓ Đã gửi "+job.c+" tem tới máy in "+job.dest+". Sẽ in trong vài giây.");return true}
-  catch(e){st("Gửi không được, kiểm tra mạng rồi bấm lại.");return false}
+  let why="";
+  for(let k=0;k<2;k++){
+    try{const r=await fetch(RELAY+topic(),{method:"POST",body:JSON.stringify(job)});
+      if(r.ok){st("✓ Đã gửi "+job.c+" tem tới máy in "+job.dest+". Sẽ in trong vài giây.");return true}
+      why="HTTP "+r.status+(r.status===429?" (ntfy.sh báo gửi quá nhiều, bị giới hạn)":"")}
+    catch(e){why="mạng: "+(e.message||e)}
+    await new Promise(r=>setTimeout(r,1500))}
+  st("Gửi không được ("+why+"). Chụp dòng này gửi Bảo.");return false
 }
 // USB
 let dev=null,epOut=0,q=[],busy=false;
@@ -736,7 +742,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-17a";
+const APPV="2026-12-17b";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
