@@ -156,6 +156,8 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
       <label class="f">Số tem<input id="cC" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
     </div>
     <div class="row"><label class="f">Ngày ghi trên tem / Made<input id="cDate" type="date"></label></div>
+    <div class="f" style="margin-top:8px">Hình trên tem / Icon<div class="icons" id="cIcons"></div></div>
+    <style>.icons{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.icons button{width:54px;height:54px;min-height:0;padding:4px;border:2px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}.icons button.on{border-color:var(--ink);background:var(--yel)}.icons canvas{width:40px;height:40px}</style>
     <div id="cupPrev"></div>
     <div class="btns"><button class="pri" id="cGo">🖨 In tem ly</button></div>
     <p class="note" id="cMsg"></p>
@@ -412,6 +414,23 @@ function drawZ(dm,job){
   return{c,W,H};
 }
 function wrapLines(x,txt,maxW){const words=String(txt).split(/\s+/).filter(Boolean),out=[];let line="";for(const w of words){const t=line?line+" "+w:w;if(x.measureText(t).width<=maxW||!line)line=t;else{out.push(line);line=w}}if(line)out.push(line);return out}
+
+// ---- Hình ngộ nghĩnh cho tem ly (vẽ nét đen trong khung 100×100, in nhiệt đen trắng rõ) ----
+const ICONS={
+ heart:{n:"Tim",d(g){g.beginPath();g.moveTo(50,88);g.bezierCurveTo(20,66,6,50,6,32);g.bezierCurveTo(6,17,17,8,30,8);g.bezierCurveTo(39,8,46,13,50,21);g.bezierCurveTo(54,13,61,8,70,8);g.bezierCurveTo(83,8,94,17,94,32);g.bezierCurveTo(94,50,80,66,50,88);g.fill()}},
+ star:{n:"Sao",d(g){g.beginPath();for(let i=0;i<10;i++){const r=i%2?19:46,a=-Math.PI/2+i*Math.PI/5;g.lineTo(50+r*Math.cos(a),54+r*Math.sin(a))}g.closePath();g.fill()}},
+ smile:{n:"Cười",d(g){g.lineWidth=8;g.beginPath();g.arc(50,50,42,0,7);g.stroke();g.beginPath();g.arc(35,40,6,0,7);g.arc(65,40,6,0,7);g.fill();g.beginPath();g.arc(50,52,24,.15*Math.PI,.85*Math.PI);g.stroke()}},
+ coffee:{n:"Cà phê",d(g){g.lineWidth=7;g.lineCap="round";g.beginPath();g.moveTo(14,42);g.lineTo(70,42);g.lineTo(70,66);g.bezierCurveTo(70,82,58,92,42,92);g.bezierCurveTo(26,92,14,82,14,66);g.closePath();g.fill();g.beginPath();g.arc(74,60,12,-Math.PI/2,Math.PI/2);g.stroke();for(const sx of[30,46,62]){g.beginPath();g.moveTo(sx-4,34);g.bezierCurveTo(sx-10,26,sx+4,20,sx-2,10);g.stroke()}}},
+ phin:{n:"Phin",d(g){g.fillRect(44,4,12,8);g.fillRect(24,12,52,8);g.fillRect(28,20,44,24);g.fillRect(14,44,72,7);g.lineWidth=6;g.lineJoin="round";g.lineCap="round";g.beginPath();g.moveTo(22,58);g.lineTo(78,58);g.lineTo(71,95);g.lineTo(29,95);g.closePath();g.stroke();g.beginPath();g.moveTo(27,76);g.lineTo(73,76);g.lineTo(71,95);g.lineTo(29,95);g.closePath();g.fill();g.lineWidth=4;g.beginPath();g.moveTo(50,54);g.lineTo(50,66);g.stroke()}},
+ cat:{n:"Mèo",d(g){g.beginPath();g.moveTo(14,30);g.lineTo(18,4);g.lineTo(40,22);g.lineTo(60,22);g.lineTo(82,4);g.lineTo(86,30);g.bezierCurveTo(96,48,92,88,50,92);g.bezierCurveTo(8,88,4,48,14,30);g.closePath();g.fill();g.fillStyle="#fff";g.beginPath();g.ellipse(34,52,7,9,0,0,7);g.ellipse(66,52,7,9,0,0,7);g.fill();g.beginPath();g.moveTo(44,66);g.lineTo(56,66);g.lineTo(50,73);g.closePath();g.fill();g.strokeStyle="#fff";g.lineWidth=3;for(const[a,b,c,d]of[[30,70,6,66],[30,75,6,78],[70,70,94,66],[70,75,94,78]]){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}}},
+ snow:{n:"Tuyết",d(g){g.lineWidth=7;g.lineCap="round";for(let k=0;k<3;k++){g.save();g.translate(50,50);g.rotate(k*Math.PI/3);g.beginPath();g.moveTo(0,-44);g.lineTo(0,44);for(const y of[-24,24]){const sg=Math.sign(y);g.moveTo(0,y);g.lineTo(-13,y+13*sg);g.moveTo(0,y);g.lineTo(13,y+13*sg)}g.stroke();g.restore()}}},
+ tree:{n:"Cây thông",d(g){g.beginPath();g.moveTo(50,10);g.lineTo(74,40);g.lineTo(62,40);g.lineTo(82,64);g.lineTo(66,64);g.lineTo(88,86);g.lineTo(12,86);g.lineTo(34,64);g.lineTo(18,64);g.lineTo(38,40);g.lineTo(26,40);g.closePath();g.fill();g.fillRect(43,86,14,12);g.beginPath();for(let i=0;i<10;i++){const r=i%2?3:8,a=-Math.PI/2+i*Math.PI/5;g.lineTo(50+r*Math.cos(a),7+r*Math.sin(a))}g.fill()}},
+ gift:{n:"Quà",d(g){g.fillRect(10,38,80,16);g.fillRect(16,58,68,36);g.fillStyle="#fff";g.fillRect(45,38,10,56);g.fillStyle="#000";g.lineWidth=7;g.beginPath();g.ellipse(37,26,13,9,.4,0,7);g.ellipse(63,26,13,9,-.4,0,7);g.stroke()}},
+ sparkle:{n:"Lấp lánh",d(g){const st=(cx,cy,r)=>{g.beginPath();g.moveTo(cx,cy-r);g.quadraticCurveTo(cx,cy,cx+r,cy);g.quadraticCurveTo(cx,cy,cx,cy+r);g.quadraticCurveTo(cx,cy,cx-r,cy);g.quadraticCurveTo(cx,cy,cx,cy-r);g.fill()};st(40,56,38);st(78,22,18);st(80,80,12)}},
+ sun:{n:"Mặt trời",d(g){g.beginPath();g.arc(50,50,22,0,7);g.fill();g.lineWidth=7;g.lineCap="round";for(let k=0;k<8;k++){const a=k*Math.PI/4;g.beginPath();g.moveTo(50+32*Math.cos(a),50+32*Math.sin(a));g.lineTo(50+45*Math.cos(a),50+45*Math.sin(a));g.stroke()}}},
+ leaf:{n:"Lá",d(g){g.beginPath();g.moveTo(12,88);g.bezierCurveTo(10,40,40,10,90,10);g.bezierCurveTo(90,60,60,90,12,88);g.fill();g.strokeStyle="#fff";g.lineWidth=5;g.beginPath();g.moveTo(20,80);g.quadraticCurveTo(50,50,80,20);g.stroke()}}
+};
+function drawIcon(x,id,X,Y,S){const ic=ICONS[id];if(!ic)return;x.save();x.translate(X,Y);x.scale(S/100,S/100);x.fillStyle="#000";x.strokeStyle="#000";ic.d(x);x.restore()}
 function drawCup(dm,j){
   const s=SIZES.find(x=>x[0]===$("sz").value)||SIZES[0],W=Math.round(s[2]*dm),H=Math.round(s[3]*dm);
   const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
@@ -421,15 +440,16 @@ function drawCup(dm,j){
   const bz=2.2*dm;x.font=F(900,bz);x.fillText("SAIGONESEE",px,py);
   if(j.to){x.font=F(800,bz);const t=fit(x,"For "+j.to,iw*0.55,800,bz,1.6*dm).t;x.fillText(t,W-px-x.measureText(t).width,py)}
   let y=py+bz*1.2;
-  const nf=fit(x,j.name,iw,900,4.2*dm,2.6*dm);x.font=F(900,nf.z);x.fillText(nf.t,px,y);y+=nf.z*1.08;
-  // dòng cuối: Contains ... · Made mm/dd
   const fz=2.2*dm,made="Made "+fmt(new Date(j.prep));
   const footY=H-py-fz;
+  let tw=iw;if(j.icon&&ICONS[j.icon]){const S=Math.min(13*dm,footY-y-.6*dm);drawIcon(x,j.icon,W-px-S,y+(footY-y-S)/2-.2*dm,S);tw=iw-S-1.2*dm}
+  const nf=fit(x,j.name,tw,900,4.2*dm,2.4*dm);x.font=F(900,nf.z);x.fillText(nf.t,px,y);y+=nf.z*1.08;
+  // dòng cuối: Contains ... · Made mm/dd
   x.font=F(900,fz);x.fillText(made,W-px-x.measureText(made).width,footY);
   if(j.alg){const a=fit(x,"Contains: "+j.alg,iw-x.measureText(made).width-1.5*dm,900,fz,1.6*dm);x.font=F(900,a.z);x.fillText(a.t,px,footY)}
   // thành phần: co chữ cho vừa khoảng giữa
   if(j.ing){const top=y+.3*dm,bottom=footY-.5*dm;let z=2.4*dm,lines;
-    for(;;){x.font=F(700,z);lines=wrapLines(x,"Ingredients: "+j.ing,iw);if(lines.length*z*1.12<=bottom-top||z<=1.5*dm)break;z-=0.5}
+    for(;;){x.font=F(700,z);lines=wrapLines(x,"Ingredients: "+j.ing,tw);if(lines.length*z*1.12<=bottom-top||z<=1.5*dm)break;z-=0.5}
     const maxL=Math.max(1,Math.floor((bottom-top)/(z*1.12)));if(lines.length>maxL){lines=lines.slice(0,maxL);lines[maxL-1]=lines[maxL-1].replace(/\s*\S*$/,"")+"…"}
     lines.forEach((l,i)=>x.fillText(l,px,top+i*z*1.12))}
   return{c,W,H};
@@ -752,7 +772,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-17c";
+const APPV="2026-12-21a";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
@@ -787,7 +807,13 @@ const cupState=store.get("cup",{});["cName","cIng","cAlg","cTo"].forEach(id=>{if
 const todayISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 $("cDate").value=(cupState.cDate&&cupState.cDate>=todayISO())?cupState.cDate:todayISO();
 function cupMade(){const v=$("cDate").value;if(!/^\d{4}-\d\d-\d\d$/.test(v))return Date.now();const[y,m,d]=v.split("-").map(Number);const t=new Date();t.setFullYear(y,m-1,d);return t.getTime()}
-function cupJob(){return{v:1,kind:"cup",name:$("cName").value.trim(),ing:$("cIng").value.trim().replace(/\s+/g," "),alg:$("cAlg").value.trim(),to:$("cTo").value.trim(),by:$("by").value.trim().toUpperCase(),c:Math.max(1,Math.min(50,parseInt($("cC").value,10)||1)),prep:cupMade(),t:Date.now()}}
+function cupJob(){return{v:1,kind:"cup",name:$("cName").value.trim(),ing:$("cIng").value.trim().replace(/\s+/g," "),alg:$("cAlg").value.trim(),to:$("cTo").value.trim(),by:$("by").value.trim().toUpperCase(),c:Math.max(1,Math.min(50,parseInt($("cC").value,10)||1)),prep:cupMade(),icon:cupIcon,t:Date.now()}}
+let cupIcon=store.get("cupIcon","");if(cupIcon&&!ICONS[cupIcon])cupIcon="";
+function renderIcons(){const box=$("cIcons");box.innerHTML="";
+  const mk=(id,label)=>{const b=document.createElement("button");b.type="button";b.title=label;if(id===cupIcon)b.className="on";
+    if(id){const cv=document.createElement("canvas");cv.width=cv.height=80;const g=cv.getContext("2d");drawIcon(g,id,6,6,68);b.appendChild(cv)}else b.textContent="Không";
+    b.addEventListener("click",()=>{cupIcon=id;store.set("cupIcon",id);renderIcons();cupPreview()});box.appendChild(b)};
+  mk("","Không");for(const k in ICONS)mk(k,ICONS[k].n)}
 function renderChips(){const cur=$("cAlg").value.split(/\s*,\s*/).filter(Boolean);$("cChips").innerHTML=ALG.map(a=>`<button type="button" class="${cur.includes(a)?"on":""}" data-a="${a}">${a}</button>`).join("")}
 function cupPreview(){const j=cupJob();if(!j.name){$("cupPrev").innerHTML='<p class="note">Gõ tên nước để xem tem.</p>';return}
   const{c}=drawCup(8,j);$("cupPrev").innerHTML="";$("cupPrev").appendChild(c)}
@@ -801,7 +827,7 @@ $("cGo").addEventListener("click",async()=>{
   if(v==="usb"){if(!dev){$("cMsg").textContent="Tablet chưa kết nối máy in USB.";return}enqueue(j);$("cMsg").textContent="✓ Đang in "+j.c+" tem ly.";return}
   $("cMsg").textContent="Tem ly chỉ in qua máy in tiệm: nối điện thoại với trạm in (ô vàng phía trên).";
 });
-renderChips();
+renderChips();renderIcons();
 // ---- Nhập nhanh ----
 $("qBy").value=store.get("by","");
 let qPick=null;const fold=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();
