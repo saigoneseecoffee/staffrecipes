@@ -418,6 +418,9 @@ function wrapLines(x,txt,maxW){const words=String(txt).split(/\s+/).filter(Boole
 // ---- Hình ngộ nghĩnh cho tem ly (vẽ nét đen trong khung 100×100, in nhiệt đen trắng rõ) ----
 const ICONS={
  heart:{n:"Tim",d(g){g.beginPath();g.moveTo(50,88);g.bezierCurveTo(20,66,6,50,6,32);g.bezierCurveTo(6,17,17,8,30,8);g.bezierCurveTo(39,8,46,13,50,21);g.bezierCurveTo(54,13,61,8,70,8);g.bezierCurveTo(83,8,94,17,94,32);g.bezierCurveTo(94,50,80,66,50,88);g.fill()}},
+ medheart:{n:"Tim y tế",d(g){g.beginPath();g.moveTo(50,90);g.bezierCurveTo(20,68,4,52,4,32);g.bezierCurveTo(4,17,16,7,30,7);g.bezierCurveTo(39,7,46,12,50,20);g.bezierCurveTo(54,12,61,7,70,7);g.bezierCurveTo(84,7,96,17,96,32);g.bezierCurveTo(96,52,80,68,50,90);g.fill();g.fillStyle="#fff";g.fillRect(43,24,14,40);g.fillRect(30,37,40,14)}},
+ steth:{n:"Ống nghe",d(g){g.lineCap="round";g.lineJoin="round";g.lineWidth=7;g.beginPath();g.moveTo(22,8);g.lineTo(22,30);g.bezierCurveTo(22,52,50,56,50,56);g.bezierCurveTo(50,56,78,52,78,30);g.lineTo(78,8);g.stroke();g.beginPath();g.arc(22,8,5,0,7);g.arc(78,8,5,0,7);g.fill();g.beginPath();g.moveTo(50,56);g.lineTo(50,66);g.bezierCurveTo(50,86,64,92,74,86);g.stroke();g.beginPath();g.moveTo(78,64);g.bezierCurveTo(70,56,60,62,62,70);g.bezierCurveTo(64,78,78,84,78,84);g.bezierCurveTo(78,84,92,78,94,70);g.bezierCurveTo(96,62,86,56,78,64);g.fill()}},
+ hands:{n:"Tay ôm tim",d(g){g.beginPath();g.moveTo(50,58);g.bezierCurveTo(32,46,24,38,24,28);g.bezierCurveTo(24,20,30,14,37,14);g.bezierCurveTo(43,14,47,17,50,22);g.bezierCurveTo(53,17,57,14,63,14);g.bezierCurveTo(70,14,76,20,76,28);g.bezierCurveTo(76,38,68,46,50,58);g.fill();g.beginPath();g.moveTo(4,50);g.bezierCurveTo(8,62,16,74,30,80);g.lineTo(50,82);g.lineTo(70,80);g.bezierCurveTo(84,74,92,62,96,50);g.bezierCurveTo(96,44,88,44,86,50);g.bezierCurveTo(82,58,76,66,66,68);g.lineTo(34,68);g.bezierCurveTo(24,66,18,58,14,50);g.bezierCurveTo(12,44,4,44,4,50);g.closePath();g.fill();g.fillRect(26,82,48,12)}},
  star:{n:"Sao",d(g){g.beginPath();for(let i=0;i<10;i++){const r=i%2?19:46,a=-Math.PI/2+i*Math.PI/5;g.lineTo(50+r*Math.cos(a),54+r*Math.sin(a))}g.closePath();g.fill()}},
  smile:{n:"Cười",d(g){g.lineWidth=8;g.beginPath();g.arc(50,50,42,0,7);g.stroke();g.beginPath();g.arc(35,40,6,0,7);g.arc(65,40,6,0,7);g.fill();g.beginPath();g.arc(50,52,24,.15*Math.PI,.85*Math.PI);g.stroke()}},
  coffee:{n:"Cà phê",d(g){g.lineWidth=7;g.lineCap="round";g.beginPath();g.moveTo(14,42);g.lineTo(70,42);g.lineTo(70,66);g.bezierCurveTo(70,82,58,92,42,92);g.bezierCurveTo(26,92,14,82,14,66);g.closePath();g.fill();g.beginPath();g.arc(74,60,12,-Math.PI/2,Math.PI/2);g.stroke();for(const sx of[30,46,62]){g.beginPath();g.moveTo(sx-4,34);g.bezierCurveTo(sx-10,26,sx+4,20,sx-2,10);g.stroke()}}},
@@ -772,7 +775,7 @@ async function pushItem(it){
 pullList();setInterval(pullList,5*60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pullList()});
 // ---- Tự cập nhật bản mới (tablet mở app cả ngày) + gửi bù nhật ký ----
-const APPV="2026-12-21a";
+const APPV="2026-12-21b";
 async function checkUpdate(){
   try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();
     const m=t.match(/const APPV="([^"]+)"/);
